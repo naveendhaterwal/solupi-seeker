@@ -3,7 +3,9 @@ import { Image, StyleSheet, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { cancelPayment, createPayment, type Payment } from '@/api/payments';
-import { Avatar, BottomSheet, Icon, Screen, Text, Touchable } from '@/components';
+import { getGuard, getSgt, type GuardResult } from '@/api/market';
+import { DEVNET_USDC_MINT, SOL_MINT } from '@/wallet/tokens';
+import { Avatar, BottomSheet, Icon, Screen, SpendGuardRow, Text, Touchable } from '@/components';
 import { Swap } from '@/components/motion/Swap';
 import { formatDate } from '@/lib/dates';
 import { calculateFeeInr, floorTokenAmount, formatINR, inrToUsdc, formatTokenAmount } from '@/lib/format';
@@ -36,6 +38,11 @@ export default function ConfirmScreen() {
   // When each quote reached this screen, keyed by payment ID: the price lock counts from here.
   const [quotedAt, setQuotedAt] = useState<Record<string, number>>({});
   const [now, setNow] = useState(() => Date.now());
+  // Keyed by the request it answers, so a stale answer never shows and "checking" needs no extra state.
+  const [guardAnswer, setGuardAnswer] = useState<{ key: string; result: GuardResult | null } | null>(null);
+  const [hasSgt, setHasSgt] = useState(false);
+  // SKR is the Seeker token: the desk charges it no swap fee.
+  const isSkr = testToken?.symbol === 'SKR';
   const [payWithSheetOpen, setPayWithSheetOpen] = useState(false);
   const creatingRef = useRef(false);
 
@@ -63,7 +70,7 @@ export default function ConfirmScreen() {
     payment?.payTokenAmount && testToken && payment.payMint === testToken.mint
       ? Number(payment.payTokenAmount) / 10 ** testToken.decimals
       : heldTest?.inrPrice
-        ? ((inrAmount + feeInr) / heldTest.inrPrice) * 1.005
+        ? ((inrAmount + feeInr) / heldTest.inrPrice) * (isSkr ? 1 : 1.005)
         : 0;
   const splRate = splCharged > 0 ? (inrAmount + feeInr) / splCharged : 0;
 
@@ -82,6 +89,35 @@ export default function ConfirmScreen() {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [quoted]);
+
+  // Spend Guard: CoinGecko's verdict for the token being spent, sized to this payment.
+  const guardMint = token === 'USDC' ? DEVNET_USDC_MINT : token === 'SOL' ? SOL_MINT : token;
+  const paymentUsd = Math.round(usdcCharged * 100) / 100;
+  const guardKey = `${guardMint}:${paymentUsd}`;
+  useEffect(() => {
+    let live = true;
+    getGuard(guardMint, paymentUsd)
+      .then((g) => live && setGuardAnswer({ key: guardKey, result: g }))
+      .catch(() => live && setGuardAnswer({ key: guardKey, result: null }));
+    return () => {
+      live = false;
+    };
+  }, [guardMint, paymentUsd, guardKey]);
+  const guardLoading = guardAnswer?.key !== guardKey;
+  const guard = guardLoading ? null : (guardAnswer?.result ?? null);
+  const blocked = guard?.level === 'red';
+
+  // Seeker badge: only shown when the wallet holds a Seeker Genesis Token. A failed check shows nothing.
+  useEffect(() => {
+    if (!wallet.address) return;
+    let live = true;
+    getSgt(wallet.address)
+      .then((r) => live && setHasSgt(r.hasSgt))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [wallet.address]);
 
   // Past payment hint from history for the selected payee
   const pastTx = useMemo(() => {
@@ -119,6 +155,8 @@ export default function ConfirmScreen() {
     })
       .then((p) => {
         if (mounted) {
+          // A light tick when the price locks, so the countdown starting is felt, not just seen.
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
           setQuotedAt((m) => ({ ...m, [p.paymentId]: Date.now() }));
           setNow(Date.now());
           dispatch({ type: 'setPayment', payment: p });
@@ -144,6 +182,10 @@ export default function ConfirmScreen() {
 
   const handlePay = async () => {
     if (!draft || !draftParty || !draft.amountInr) return;
+    if (blocked) {
+      setPayWithSheetOpen(true);
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
 
     let p = draft.payment;
@@ -228,11 +270,13 @@ export default function ConfirmScreen() {
             onPress={handlePay}
             disabled={loading}
             accessibilityRole="button"
-            accessibilityLabel={quoteExpired ? 'Price expired. Refresh price' : `Pay ${totalTokenAmount} ${symbol}`}
-            style={[styles.payButton, loading && styles.payButtonDisabled]}
+            accessibilityLabel={
+              blocked ? `Spend Guard blocked ${symbol}. Pick another token` : quoteExpired ? 'Price expired. Refresh price' : `Pay ${totalTokenAmount} ${symbol}`
+            }
+            style={[styles.payButton, (loading || blocked) && styles.payButtonDisabled]}
           >
             <Text variant="button" color={colors.action.onPrimary} style={styles.payButtonText}>
-              {loading ? 'Preparing quote...' : quoteExpired ? 'Refresh price' : `Pay ${totalTokenAmount} ${symbol}`}
+              {blocked ? 'Pick another token' : loading ? 'Preparing quote...' : quoteExpired ? 'Refresh price' : `Pay ${totalTokenAmount} ${symbol}`}
             </Text>
           </Touchable>
 
@@ -281,6 +325,13 @@ export default function ConfirmScreen() {
         <Text variant="title" color={colors.text.primary} style={styles.headerTitle}>
           {`Pay ₹${inrAmount}`}
         </Text>
+        {hasSgt ? (
+          <View style={styles.seekerBadge} accessibilityRole="text" accessibilityLabel="Seeker owner">
+            <Text variant="micro" color={colors.text.primary}>
+              Seeker
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {/* From Row */}
@@ -301,6 +352,14 @@ export default function ConfirmScreen() {
         </View>
         <Icon name="chevronDown" size={20} color={colors.text.secondary} />
       </Touchable>
+
+      <SpendGuardRow guard={guard} loading={guardLoading} />
+
+      {isSkr ? (
+        <Text variant="captionMedium" color={colors.status.success.fg} style={styles.perk}>
+          Seeker perk: 0% fee with SKR
+        </Text>
+      ) : null}
 
       {/* To Row */}
       <View style={styles.toRow}>
@@ -687,6 +746,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.hairline,
     gap: space.md,
+  },
+  perk: {
+    paddingHorizontal: space.lg,
+  },
+  seekerBadge: {
+    marginLeft: 'auto',
+    paddingHorizontal: space.xs,
+    paddingVertical: space.xxs,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.hairline,
   },
   tokenOptionDisabled: {
     backgroundColor: colors.bg,

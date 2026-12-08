@@ -2,10 +2,15 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
+import { ApiError } from '@/api/client';
+import { getFaucetInfo, requestAirdrop } from '@/api/faucet';
+import { NETWORK } from '@/data/mock';
 import {
   AirdropSheet,
   AppHeader,
   BalanceSheet,
+  Button,
   EmptyState,
   ErrorState,
   Icon,
@@ -20,6 +25,7 @@ import { formatINR, formatTokenAmount, shortAddress } from '@/lib/format';
 import { useAppState, useIdentity } from '@/state/AppState';
 import { colors, radius, space } from '@/theme';
 import { useTokens } from '@/wallet';
+import { SOL_MINT } from '@/wallet/tokens';
 
 /**
  * Wallet tab (screen 48):
@@ -36,6 +42,28 @@ export default function WalletScreen() {
   const { tokens, totalInr, todayInrChange, todayPctChange, loaded, error, refresh } = useTokens();
   const [balanceSheetOpen, setBalanceSheetOpen] = useState(false);
   const [airdropOpen, setAirdropOpen] = useState(false);
+  const [funding, setFunding] = useState(false);
+
+  // One tap for judges: devnet SOL + USDC + the test tokens, at whatever the faucet can send right now.
+  const solHeld = tokens.find((t) => t.mint === SOL_MINT)?.amount ?? 0;
+  const hasTestTokens = tokens.some((t) => t.testLabel && t.amount > 0);
+  const showGetFunds = NETWORK === 'Devnet' && loaded && Boolean(address) && (solHeld < 0.05 || !hasTestTokens);
+  const getTestFunds = async () => {
+    if (!address || funding) return;
+    setFunding(true);
+    try {
+      const info = await getFaucetInfo();
+      await requestAirdrop(address, info.max.sol, info.max.usdc);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      toast.show('Test funds on the way: SOL, USDC and test tokens');
+      void refresh();
+    } catch (err) {
+      // The API's own message, e.g. the 60 s cooldown ("Wait 42 s before the next airdrop").
+      toast.show(err instanceof ApiError && err.code !== 'NETWORK' ? err.message : 'Couldn’t get test funds. Try again.', 'alert');
+    } finally {
+      setFunding(false);
+    }
+  };
 
   const toggleHideBalance = () => {
     const next = !prefs.hideBalance;
@@ -197,6 +225,12 @@ export default function WalletScreen() {
           </View>
         </View>
 
+        {showGetFunds ? (
+          <View>
+            <Button label="Get test funds" icon="airdrop" loading={funding} onPress={() => void getTestFunds()} />
+          </View>
+        ) : null}
+
         {/* Tokens list */}
         <View style={styles.tokensSection}>
           <View style={styles.tokensHeader}>
@@ -220,7 +254,7 @@ export default function WalletScreen() {
           ) : tokens.length === 0 ? (
             <EmptyState
               title="No tokens yet"
-              body="Tap Airdrop above for free devnet SOL and USDC."
+              body="Tap Get test funds for free devnet SOL, USDC and test tokens."
               icon="wallet"
             />
           ) : (

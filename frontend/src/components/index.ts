@@ -46,6 +46,7 @@ export { ProgressTimeline, type TimelineStep, type StepState } from './payment/P
 export { ReceiptCard } from './payment/ReceiptCard';
 export { QRCodeCard } from './payment/QRCodeCard';
 export { PayFromRow } from './payment/PayFromRow';
+export { SpendGuardRow } from './payment/SpendGuardRow';
 export { ScannerFrame } from './payment/ScannerFrame';
 export { ExplorerLink } from './payment/ExplorerLink';
 export { ProcessingHalo } from './payment/ProcessingHalo';
