@@ -13,6 +13,7 @@ import { logsRouter } from './routes/logs.js';
 import { marketRouter } from './routes/market.js';
 import { paymentsRouter } from './routes/payments.js';
 import { pricesRouter } from './routes/prices.js';
+import { rpcRouter } from './routes/rpc.js';
 import { swapRouter } from './routes/swap.js';
 
 export function createApp() {
@@ -53,6 +54,7 @@ export function createApp() {
   app.use('/api/swap', swapRouter);
   app.use('/api/faucet', faucetRouter);
   app.use('/api/seeker', seekerRouter);
+  app.use('/api/rpc', rpcRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

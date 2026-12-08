@@ -1,9 +1,9 @@
 import { Connection, PublicKey, SystemProgram, Transaction, TransactionInstruction } from '@solana/web3.js';
 import type { TransferInstructions } from '@/api/payments';
-import { SOLANA_RPC_URL } from '@/config';
+import { SOLANA_RPC_URL, SOLANA_WS_URL } from '@/config';
 
 /** Provider-independent chain access: balances and transaction building. */
-export const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
+export const connection = new Connection(SOLANA_RPC_URL, { commitment: 'confirmed', wsEndpoint: SOLANA_WS_URL });
 
 export const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
 const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
