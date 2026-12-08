@@ -1,5 +1,7 @@
 # SolUPI for Seeker
 
+**Scan, pay, done.**
+
 Scan any UPI QR in India and pay it with a Solana token, priced in rupees by CoinGecko and signed with Mobile Wallet Adapter.
 
 Built for **Long Tail: Seeker Mobile Apps with CoinGecko Data** (Superteam × CoinGecko, December 2026).

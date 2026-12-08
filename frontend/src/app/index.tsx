@@ -36,13 +36,13 @@ export default function SplashScreen() {
   const bar = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
 
   return (
-    <View style={styles.root} accessibilityLabel="SolUPI. Spend stablecoins like local money. Loading">
+    <View style={styles.root} accessibilityLabel="SolUPI. Scan, pay, done. Loading">
       <StatusBar style="light" />
 
       <Animated.View entering={FadeIn.duration(500)} style={[styles.center, { paddingTop: insets.top }]}>
         <SolUPILogo layout="vertical" size={120} showTrademark />
         <Text variant="caption" tone="secondary" align="center" style={styles.tagline}>
-          Spend stablecoins{'\n'}like local money.
+          Scan, pay, done.
         </Text>
         <View style={styles.track} accessibilityRole="progressbar">
           <Animated.View style={[styles.fill, bar]} />
