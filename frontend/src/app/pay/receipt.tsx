@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Redirect } from 'expo-router';
-import { AppHeader, Button, ProofViewerModal, ReceiptCard, Screen } from '@/components';
+import { AppHeader, Button, ExplorerLink, ProofViewerModal, ReceiptCard, Screen } from '@/components';
+import { explorerTxUrl } from '@/lib/explorer';
 import { getPaymentProofUrl } from '@/api/payments';
 import { NETWORK } from '@/data/mock';
 import { formatDate, formatTime } from '@/lib/dates';
@@ -43,13 +44,16 @@ export default function ReceiptScreen() {
           merchant={party}
           inr={tx.amountInr}
           usdc={tx.usdc}
+          paidWith={tx.paidWith}
           date={formatDate(tx.at)}
           time={formatTime(tx.at)}
           proofUrl={isOperator && tx.upiProofAvailable ? getPaymentProofUrl(tx.id) : undefined}
           onProofPress={() => setProofOpen(true)}
           lines={[
             { label: 'Date', value: `${formatDate(tx.at)}, ${formatTime(tx.at)}` },
-            { label: 'Rate', value: `1 USDC = ₹${(tx.rate ?? rate).toFixed(2)}` },
+            { label: 'Paid with', value: tx.paidWith ?? `${tx.usdc.toFixed(2)} USDC` },
+            { label: 'Rate', value: `1 USDC = ₹${(tx.rate ?? rate).toFixed(2)}`, sub: 'Price data by CoinGecko' },
+            { label: 'Payment ID', value: tx.id, copyable: true, copyValue: tx.id },
             { label: 'SolUPI fee (0.5%)', value: `₹${feeInr.toFixed(2)}` },
             { label: 'Network', value: `Solana (${NETWORK})` },
             {
@@ -63,6 +67,7 @@ export default function ReceiptScreen() {
             { label: 'Confirmed by', value: confirmationSource },
           ]}
         />
+        {tx.signature ? <ExplorerLink url={explorerTxUrl(tx.signature)} /> : null}
       </View>
       {isOperator && tx.upiProofAvailable && (
         <ProofViewerModal

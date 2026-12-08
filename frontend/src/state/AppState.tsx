@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
 import { listPayments, type Payment } from '@/api/payments';
 import { RATE, SCANNED_MERCHANT, parties, type Party, type PartyId, type Transaction } from '@/data/mock';
-import { paymentToTransaction } from '@/lib/history';
+import { paymentToTransaction, paidWith } from '@/lib/history';
 import { inrToUsdc } from '@/lib/format';
 import { useWallet, type WalletService } from '@/wallet';
 import { useBalancesSource, type BalanceState } from '@/wallet/useBalances';
@@ -163,6 +163,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           upiConfirmationSource: p.upiConfirmationSource,
           upiProofAvailable: p.upiProofAvailable,
           waitingForUpiSince: p.waitingForUpiSince,
+          paidWith: paidWith(p),
           merchantName: p.merchantName || d.party?.name || undefined,
           events: p.events,
         },

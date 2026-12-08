@@ -28,16 +28,14 @@ export default function SuccessScreen() {
     router.dismissTo('/home');
   };
 
-  const isSol = (tx as any).payToken === 'SOL' || (tx as any).token === 'SOL';
-  const cryptoDisplay = isSol
-    ? `${floorTokenAmount((tx as any).sol ?? 0, 4)}`
-    : `${floorTokenAmount(tx.usdc, 2)}`;
+  // "0.56 USDC" / "0.004213 SOL" / "290,103.09 test BONK": amount first, token after.
+  const [cryptoDisplay, ...tokenWords] = (tx.paidWith ?? `${floorTokenAmount(tx.usdc, 2)} USDC`).split(' ');
 
   return (
     <PaidMotion
       amountInr={tx.amountInr}
       merchantName={party.name}
-      payToken={isSol ? 'SOL' : 'USDC'}
+      payToken={tokenWords.join(' ')}
       cryptoAmount={cryptoDisplay}
       upiRef={tx.upiRef}
       upiConfirmationSource={tx.upiConfirmationSource ?? (tx.demoUpi ? 'demo' : 'operator')}

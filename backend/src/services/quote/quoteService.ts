@@ -1,4 +1,5 @@
 import { env } from '../../config/env.js';
+import { getUsdcInrRate } from '../market/coingecko.js';
 
 export type Quote = {
   inrAmount: number;
@@ -28,7 +29,21 @@ class LiveRateProvider implements RateProvider {
       return { rate: this.cachedRate, source: 'live-cached' };
     }
 
-    // 1. Primary: Coinbase USD-INR
+    // 1. Primary: CoinGecko, ₹ per USDC (what the user actually pays in, not a generic USD rate)
+    if (env.COINGECKO_API_KEY) {
+      try {
+        const parsed = await getUsdcInrRate();
+        if (parsed > 50 && parsed < 200) {
+          this.cachedRate = Math.round(parsed * 100) / 100;
+          this.lastFetched = now;
+          return { rate: this.cachedRate, source: 'coingecko' };
+        }
+      } catch {
+        // fallback
+      }
+    }
+
+    // 2. Fallback: Coinbase USD-INR
     try {
       const res = await fetch('https://api.coinbase.com/v2/prices/USD-INR/spot', { signal: AbortSignal.timeout(4000) });
       if (res.ok) {
@@ -44,7 +59,7 @@ class LiveRateProvider implements RateProvider {
       // fallback
     }
 
-    // 2. Secondary: Frankfurter ECB rates
+    // 3. Fallback: Frankfurter ECB rates
     try {
       const res = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR', { signal: AbortSignal.timeout(4000) });
       if (res.ok) {
@@ -60,7 +75,7 @@ class LiveRateProvider implements RateProvider {
       // fallback
     }
 
-    // 3. Open Exchange Rates
+    // 4. Fallback: Open Exchange Rates
     try {
       const res = await fetch('https://open.er-api.com/v6/latest/USD', { signal: AbortSignal.timeout(4000) });
       if (res.ok) {
