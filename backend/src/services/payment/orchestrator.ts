@@ -3,6 +3,7 @@ import { env } from '../../config/env.js';
 import { db } from '../../db/client.js';
 import { payments, users, type Payment } from '../../db/schema.js';
 import { HttpError } from '../../utils/errors.js';
+import { background } from '../../utils/background.js';
 import { log } from '../../utils/logger.js';
 import { messaging } from '../messaging/providers.js';
 import { expectedTransfer, solana } from '../solana/solanaService.js';
@@ -34,7 +35,7 @@ async function senderWallet(p: Payment) {
 export async function submitSolanaSignature(id: string, signature: string): Promise<Payment> {
   const p = await getPayment(id);
   if (p.solanaTxSignature === signature) {
-    if (p.status === 'SOLANA_PENDING') void monitorSolana(id);
+    if (p.status === 'SOLANA_PENDING') background(monitorSolana(id), `monitorSolana ${id}`);
     return p;
   }
   if (p.status !== 'CREATED') {
@@ -59,7 +60,7 @@ export async function submitSolanaSignature(id: string, signature: string): Prom
     if (now.solanaTxSignature === signature) return now;
     throw err;
   }
-  void monitorSolana(id);
+  background(monitorSolana(id), `monitorSolana ${id}`);
   return pending;
 }
 
@@ -320,7 +321,7 @@ export async function resumeInFlight() {
     .where(inArray(payments.status, ['SOLANA_PENDING', 'SOLANA_CONFIRMED', 'UPI_LINK_CREATED', 'MESSAGE_SENT']));
   for (const r of rows) {
     log.info('PAYMENT', `Resuming ${r.id} from ${r.status}`);
-    if (r.status === 'SOLANA_PENDING') void monitorSolana(r.id);
-    else void continueAfterSolana(r.id).catch((err) => log.error('PAYMENT', `Resume failed for ${r.id}`, { message: err.message }));
+    if (r.status === 'SOLANA_PENDING') background(monitorSolana(r.id), `resume monitorSolana ${r.id}`);
+    else background(continueAfterSolana(r.id), `resume ${r.id}`);
   }
 }

@@ -52,3 +52,9 @@ export function createApp() {
   app.use(errorHandler);
   return app;
 }
+
+/**
+ * Vercel's Express detection uses this file as the serverless entry and needs a
+ * default export. Locally, src/index.ts calls createApp() and listens instead.
+ */
+export default createApp();

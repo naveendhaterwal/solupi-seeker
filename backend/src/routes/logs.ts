@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const LOG_DIR = path.resolve(__dirname, '../../logs');
+// Vercel's file system is read-only except the temp dir.
+const LOG_DIR = process.env.VERCEL ? path.join(os.tmpdir(), 'solupi-logs') : path.resolve(__dirname, '../../logs');
 const LOG_FILE = path.join(LOG_DIR, 'mobile.log');
 
 // Ensure log directory exists

@@ -8,3 +8,5 @@ node_modules/
 
 .telegram_subscribers.json
 logs/
+.vercel
+.env*

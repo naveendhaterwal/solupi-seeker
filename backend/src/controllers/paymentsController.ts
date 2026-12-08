@@ -7,6 +7,7 @@ import { getPaymentProof } from '../services/payment/proofService.js';
 import { recordEvent } from '../services/payment/paymentStateService.js';
 import { log } from '../utils/logger.js';
 import { clientEventBody, createPaymentBody, listPaymentsQuery, paymentIdParams, solanaSubmitBody } from './paymentSchemas.js';
+import { background } from '../utils/background.js';
 
 export async function create(req: Request, res: Response) {
   const body = createPaymentBody.parse(req.body);
@@ -25,6 +26,9 @@ export async function list(req: Request, res: Response) {
 export async function get(req: Request, res: Response) {
   const { id } = paymentIdParams.parse(req.params);
   const payment = await payments.getPayment(id);
+  // Serverless hosts can freeze or restart between requests, so a poll also
+  // restarts a stalled Solana check. monitorSolana is idempotent.
+  if (payment.status === 'SOLANA_PENDING') background(orchestrator.monitorSolana(id), `poll monitorSolana ${id}`);
   const events = await payments.getEvents(id);
   const waitingEvent = events.find((e) => e.toStatus === 'WAITING_FOR_UPI');
   const waitingForUpiSince = waitingEvent ? waitingEvent.createdAt.toISOString() : null;
