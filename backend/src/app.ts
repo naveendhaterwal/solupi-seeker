@@ -8,6 +8,7 @@ import { configRouter } from './routes/config.js';
 import { faucetRouter } from './routes/faucet.js';
 import { seekerRouter } from './routes/seeker.js';
 import { healthRouter } from './routes/health.js';
+import { legalRouter } from './routes/legal.js';
 import { logsRouter } from './routes/logs.js';
 import { marketRouter } from './routes/market.js';
 import { paymentsRouter } from './routes/payments.js';
@@ -40,6 +41,7 @@ export function createApp() {
     res.download('/Users/n2/Desktop/SolUpi/builds/solupi-demo.apk', 'solupi.apk');
   });
 
+  app.use('/', legalRouter);
   app.use('/health', healthRouter);
   app.use('/api/health', healthRouter);
   app.use('/api/config', configRouter);

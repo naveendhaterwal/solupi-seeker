@@ -273,3 +273,11 @@ export async function getGuard(mint: string): Promise<TokenGuardResult> {
   guardCache.set(mainnetMint, { value, expiresAt: now + GUARD_CACHE_TTL_MS });
   return value;
 }
+
+/** ₹ per 1 USDC from CoinGecko (the price of USD Coin in INR). Used as the primary rate for every quote. */
+export async function getUsdcInrRate(): Promise<number> {
+  const r = await cgFetchJson(`/simple/price?ids=${MAINNET_USDC_ID}&vs_currencies=inr`, SimpleCoinPriceSchema);
+  const inr = r[MAINNET_USDC_ID]?.inr;
+  if (typeof inr !== 'number' || !(inr > 0)) throw new HttpError(502, 'MARKET_UNAVAILABLE', 'No USDC/INR price from CoinGecko');
+  return inr;
+}

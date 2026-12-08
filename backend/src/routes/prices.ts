@@ -36,7 +36,8 @@ pricesRouter.get('/', async (req, res, next) => {
     for (const m of mintList) {
       const p = pricesMap.get(m);
       if (p && typeof p.usdPrice === 'number') {
-        const inrPrice = Math.round(p.usdPrice * inrRate * 100) / 100;
+        // A unit price, not an amount: keep significant digits (BONK is ₹0.0002; rounding to paise made it 0).
+        const inrPrice = Number((p.usdPrice * inrRate).toPrecision(8));
         result[m] = {
           usdPrice: p.usdPrice,
           inrPrice,

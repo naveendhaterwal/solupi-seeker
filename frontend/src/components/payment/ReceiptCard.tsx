@@ -16,6 +16,8 @@ type Props = {
   date: string;
   time: string;
   lines: SummaryLine[];
+  /** What left the wallet ("290,103.09 test BONK"). Defaults to the USDC amount. */
+  paidWith?: string;
   proofUrl?: string | null;
   onProofPress?: () => void;
 };
@@ -24,7 +26,7 @@ type Props = {
  * Receipt card matching Figma prototype screen 15:
  * merchant · large rupee amount · crypto amount · breakdown lines.
  */
-export function ReceiptCard({ merchant, inr, usdc, lines, proofUrl, onProofPress }: Props) {
+export function ReceiptCard({ merchant, inr, usdc, lines, paidWith, proofUrl, onProofPress }: Props) {
   const toast = useToast();
 
   const handleCopy = async (val: string) => {
@@ -42,7 +44,7 @@ export function ReceiptCard({ merchant, inr, usdc, lines, proofUrl, onProofPress
           {`₹${inr.toFixed(2)}`}
         </Text>
         <Text variant="body" color={colors.text.secondary}>
-          {formatUSDC(usdc)}
+          {paidWith ?? formatUSDC(usdc)}
         </Text>
       </View>
 
@@ -63,9 +65,16 @@ export function ReceiptCard({ merchant, inr, usdc, lines, proofUrl, onProofPress
                 </Text>
               </Touchable>
             ) : (
-              <Text variant="bodyMedium" color={colors.text.primary} align="right" style={styles.lineValue}>
-                {l.value}
-              </Text>
+              <View style={styles.lineEnd}>
+                <Text variant="bodyMedium" color={colors.text.primary} align="right" style={styles.lineValue}>
+                  {l.value}
+                </Text>
+                {l.sub ? (
+                  <Text variant="caption" color={colors.text.secondary} align="right">
+                    {l.sub}
+                  </Text>
+                ) : null}
+              </View>
             )}
           </View>
         ))}
@@ -115,6 +124,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  lineEnd: {
+    alignItems: 'flex-end',
+    gap: space.xxs,
   },
   lineValue: {
     fontFamily: fonts.medium,

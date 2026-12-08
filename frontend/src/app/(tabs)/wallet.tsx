@@ -34,6 +34,10 @@ import { SOL_MINT } from '@/wallet/tokens';
  * - Receive / Send / Swap / Airdrop circles (Airdrop: devnet test funds)
  * - Tokens list: SOL + SPL token accounts from chain with live /api/prices
  */
+/** What one tap of "Get test funds" asks for, on top of the test tokens. */
+const ONE_TAP_SOL = 0.05;
+const ONE_TAP_USDC = 2;
+
 export default function WalletScreen() {
   const { wallet, prefs, dispatch } = useAppState();
   const { initials } = useIdentity();
@@ -53,7 +57,9 @@ export default function WalletScreen() {
     setFunding(true);
     try {
       const info = await getFaucetInfo();
-      await requestAirdrop(address, info.max.sol, info.max.usdc);
+      // Fees only: a judge pays with test tokens (minted fresh each time), so a little SOL goes a long way
+      // and the shared faucet lasts for many wallets.
+      await requestAirdrop(address, Math.min(ONE_TAP_SOL, info.max.sol), Math.min(ONE_TAP_USDC, info.max.usdc));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       toast.show('Test funds on the way: SOL, USDC and test tokens');
       void refresh();
@@ -210,24 +216,27 @@ export default function WalletScreen() {
             </Text>
           </View>
 
+          {/* One destination per screen: while the one-tap button shows, it replaces this circle. */}
+          {!showGetFunds && (
           <View style={styles.actionItem}>
-            <Touchable
-              onPress={() => setAirdropOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Airdrop test SOL and USDC"
-              style={styles.actionDisc}
-            >
-              <Icon name="airdrop" size="lg" color={colors.text.primary} />
-            </Touchable>
-            <Text variant="bodyMedium" tone="primary">
-              Airdrop
-            </Text>
-          </View>
+              <Touchable
+                onPress={() => setAirdropOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Airdrop test SOL and USDC"
+                style={styles.actionDisc}
+              >
+                <Icon name="airdrop" size="lg" color={colors.text.primary} />
+              </Touchable>
+              <Text variant="bodyMedium" tone="primary">
+                Airdrop
+              </Text>
+            </View>
+          )}
         </View>
 
         {showGetFunds ? (
           <View>
-            <Button label="Get test funds" icon="airdrop" loading={funding} onPress={() => void getTestFunds()} />
+            <Button label="Get test funds" kind="secondary" icon="airdrop" loading={funding} onPress={() => void getTestFunds()} />
           </View>
         ) : null}
 

@@ -63,6 +63,8 @@ export type Transaction = {
   waitingForUpiSince?: string | null;
   /** Display name of the merchant when party is dynamic. */
   merchantName?: string;
+  /** What left the wallet: "0.56 USDC", "0.004213 SOL" or "290,103.09 test BONK". */
+  paidWith?: string;
   /** Authoritative audit events from payment_events. */
   events?: { type: string; from: string | null; to: string | null; note: string | null; at: string }[];
 };

@@ -28,7 +28,7 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, 
 
 export default function ConfirmScreen() {
   const params = useLocalSearchParams<{ token?: string }>();
-  const { draft, draftParty, usdc, sol, rate, wallet, transactions, dispatch } = useAppState();
+  const { draft, draftParty, usdc, sol, rate, wallet, transactions, dispatch, balanceLoaded } = useAppState();
 
   const [loading, setLoading] = useState(false);
   // 'USDC', 'SOL' or a devnet test-token mint.
@@ -107,6 +107,11 @@ export default function ConfirmScreen() {
   const guard = guardLoading ? null : (guardAnswer?.result ?? null);
   const blocked = guard?.level === 'red';
 
+  // Not enough of the chosen token: the transfer would fail on-chain, so say it before signing and offer the picker.
+  const heldAmount = token === 'USDC' ? usdc : token === 'SOL' ? sol : (heldTest?.amount ?? 0);
+  const neededAmount = token === 'USDC' ? usdcCharged : token === 'SOL' ? solCharged : splCharged;
+  const notEnough = balanceLoaded && neededAmount > 0 && heldAmount < neededAmount;
+
   // Seeker badge: only shown when the wallet holds a Seeker Genesis Token. A failed check shows nothing.
   useEffect(() => {
     if (!wallet.address) return;
@@ -182,7 +187,7 @@ export default function ConfirmScreen() {
 
   const handlePay = async () => {
     if (!draft || !draftParty || !draft.amountInr) return;
-    if (blocked) {
+    if (blocked || notEnough) {
       setPayWithSheetOpen(true);
       return;
     }
@@ -271,16 +276,24 @@ export default function ConfirmScreen() {
             disabled={loading}
             accessibilityRole="button"
             accessibilityLabel={
-              blocked ? `Spend Guard blocked ${symbol}. Pick another token` : quoteExpired ? 'Price expired. Refresh price' : `Pay ${totalTokenAmount} ${symbol}`
+              blocked
+                ? `Spend Guard blocked ${symbol}. Pick another token`
+                : notEnough
+                  ? `Not enough ${symbol}. Pick another token`
+                  : quoteExpired ? 'Price expired. Refresh price' : `Pay ${totalTokenAmount} ${symbol}`
             }
-            style={[styles.payButton, (loading || blocked) && styles.payButtonDisabled]}
+            style={[styles.payButton, (loading || blocked || notEnough) && styles.payButtonDisabled]}
           >
             <Text variant="button" color={colors.action.onPrimary} style={styles.payButtonText}>
-              {blocked ? 'Pick another token' : loading ? 'Preparing quote...' : quoteExpired ? 'Refresh price' : `Pay ${totalTokenAmount} ${symbol}`}
+              {blocked || notEnough ? 'Pick another token' : loading ? 'Preparing quote...' : quoteExpired ? 'Refresh price' : `Pay ${totalTokenAmount} ${symbol}`}
             </Text>
           </Touchable>
 
-          {quoted ? (
+          {notEnough ? (
+            <Text variant="captionMedium" color={colors.status.warning.fg} align="center" accessibilityLiveRegion="polite">
+              {`You have ${fromBalance} ${symbol}. This payment needs ${totalTokenAmount}.`}
+            </Text>
+          ) : quoted ? (
             <Text
               variant="captionMedium"
               color={quoteExpired ? colors.status.warning.fg : colors.text.secondary}
@@ -460,7 +473,7 @@ export default function ConfirmScreen() {
 
         <View style={styles.breakdownRow}>
           <Text variant="body" color={colors.text.secondary}>
-            SolUPI fee (0.5%)
+            SolUPI fee (0.5%, min ₹1)
           </Text>
           <Text variant="bodyMedium" color={colors.text.primary}>
             {`₹${feeInr.toFixed(2)}`}
