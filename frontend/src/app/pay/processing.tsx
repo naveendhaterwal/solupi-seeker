@@ -14,6 +14,8 @@ import { useAppState } from '@/state/AppState';
 import { colors, space } from '@/theme';
 import { buildUsdcTransfer, connection, MIN_SOL_FOR_FEES } from '@/wallet';
 import { logger } from '@/lib/remoteLogger';
+import { formatTokenAmount } from '@/lib/format';
+import { findTestToken } from '@/wallet/testTokens';
 
 /** Stop polling here: the UPI leg has its own screen, and these need the user. */
 const HANDOFF: PaymentStatus[] = ['WAITING_FOR_UPI', 'UPI_LINK_FAILED', 'MESSAGE_FAILED'];
@@ -96,7 +98,7 @@ export default function ProcessingScreen() {
     let signature: string;
     try {
       let tx: Transaction;
-      if (isSolPayment) {
+      if (isDeskPayment) {
         // Built now, not when Confirm opened: the server-made tx carries a blockhash that expires in ~60-90 s.
         const { txBase64 } = await getSolPaymentTx(id);
         tx = Transaction.from(Buffer.from(txBase64, 'base64'));
@@ -110,9 +112,7 @@ export default function ProcessingScreen() {
       logger.error('Payment', 'Transaction signing failed', err);
       reportEvent(id, 'WALLET_ERROR', (err as Error).message);
       setWalletError(
-        isSolPayment
-          ? 'Your SOL transaction failed. No SOL left your wallet.'
-          : 'Your USDC transaction failed. No USDC left your wallet.'
+        `Your ${paySymbol} transaction failed. No ${paySymbol} left your wallet.`
       );
       setPhase('approval');
       return;
@@ -147,6 +147,12 @@ export default function ProcessingScreen() {
   };
 
   const isSolPayment = payment.payToken === 'SOL' || payment.transfer?.payToken === 'SOL';
+  // Devnet test tokens (BONK, JUP, SKR stand-ins) go through the desk like SOL does.
+  const splToken = payment.payToken === 'SPL' && payment.payMint ? findTestToken(payment.payMint) : undefined;
+  const isDeskPayment = isSolPayment || Boolean(splToken);
+  const paySymbol = splToken ? splToken.symbol : isSolPayment ? 'SOL' : 'USDC';
+  const splAmount =
+    splToken && payment.payTokenAmount ? formatTokenAmount(Number(payment.payTokenAmount) / 10 ** splToken.decimals, splToken.decimals) : '';
   const solNeeded = isSolPayment && (payment.solAmount || payment.transfer?.solAmount)
     ? Number(payment.solAmount || payment.transfer?.solAmount) / 1e9 + 0.00001
     : MIN_SOL_FOR_FEES;
@@ -157,6 +163,10 @@ export default function ProcessingScreen() {
     ? balance.error
     : !balancesKnown
     ? null
+    : splToken
+      ? sol < MIN_SOL_FOR_FEES
+        ? 'You need a little SOL for the network fee.'
+        : null
     : isSolPayment
       ? sol < solNeeded
         ? 'You don’t have enough SOL for this payment.'
@@ -198,7 +208,9 @@ export default function ProcessingScreen() {
         </Text>
         {!failed && (
           <Text tone="secondary" align="center" accessibilityLiveRegion="polite">
-            {isSolPayment
+            {splToken
+              ? `Sending ${splAmount} test ${splToken.symbol} on Solana`
+              : isSolPayment
               ? `Sending ${payment.solAmount ?? payment.transfer?.solAmount ?? ''} SOL on Solana`
               : `Sending ${payment.usdcAmount} USDC on Solana`}
           </Text>
@@ -232,13 +244,14 @@ export default function ProcessingScreen() {
         onReject={() => setConfirmCancel(true)}
         payToken={isSolPayment ? 'SOL' : 'USDC'}
         solAmount={payment.solAmount ?? payment.transfer?.solAmount}
+        payLabel={splToken ? `${splAmount} ${splToken.symbol} (test)` : undefined}
       />
 
       <CancelPaymentSheet
         visible={confirmCancel}
         onClose={() => setConfirmCancel(false)}
         onCancelPayment={reject}
-        token={isSolPayment ? 'SOL' : 'USDC'}
+        token={paySymbol}
       />
     </Screen>
   );

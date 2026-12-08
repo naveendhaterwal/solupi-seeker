@@ -2,22 +2,40 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { createPayment } from '@/api/payments';
+import { cancelPayment, createPayment, type Payment } from '@/api/payments';
 import { Avatar, BottomSheet, Icon, Screen, Text, Touchable } from '@/components';
+import { Swap } from '@/components/motion/Swap';
 import { formatDate } from '@/lib/dates';
 import { calculateFeeInr, floorTokenAmount, formatINR, inrToUsdc, formatTokenAmount } from '@/lib/format';
 import { resolvePartyVisual } from '@/lib/brands';
 import { logger } from '@/lib/remoteLogger';
 import { useAppState } from '@/state/AppState';
 import { useTokens } from '@/wallet';
+import { findTestToken } from '@/wallet/testTokens';
 import { colors, fonts, layout, radius, space, tokenLogos } from '@/theme';
+
+/** How long a quoted price stays valid on Confirm. After this the user must refresh before paying. */
+const PRICE_LOCK_MS = 120_000;
+
+/** 'USDC', 'SOL', or a devnet test-token mint → what the API calls it. */
+const payKind = (token: string): 'USDC' | 'SOL' | 'SPL' => (token === 'USDC' || token === 'SOL' ? token : 'SPL');
+const matchesToken = (p: Payment, token: string) =>
+  (p.payToken ?? 'USDC') === payKind(token) && (payKind(token) !== 'SPL' || p.payMint === token);
+const tokenDigits = (amount: number) => (amount >= 1000 ? 2 : amount >= 1 ? 4 : 6);
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 export default function ConfirmScreen() {
   const params = useLocalSearchParams<{ token?: string }>();
   const { draft, draftParty, usdc, sol, rate, wallet, transactions, dispatch } = useAppState();
 
   const [loading, setLoading] = useState(false);
-  const [token, setToken] = useState<'USDC' | 'SOL'>((params.token as 'USDC' | 'SOL') ?? 'USDC');
+  // 'USDC', 'SOL' or a devnet test-token mint.
+  const [token, setToken] = useState<string>(params.token ?? 'USDC');
+  const testToken = findTestToken(token);
+  const symbol = testToken?.symbol ?? token;
+  // When each quote reached this screen, keyed by payment ID: the price lock counts from here.
+  const [quotedAt, setQuotedAt] = useState<Record<string, number>>({});
+  const [now, setNow] = useState(() => Date.now());
   const [payWithSheetOpen, setPayWithSheetOpen] = useState(false);
   const creatingRef = useRef(false);
 
@@ -39,8 +57,31 @@ export default function ConfirmScreen() {
   // ₹ per SOL actually charged (includes the swap fee) once quoted; the live price before that.
   const solRate = payment?.solAmount && solCharged > 0 ? (inrAmount + feeInr) / solCharged : liveSolInr;
 
+  // Test tokens: the server's locked base units once quoted; a live-price estimate before that.
+  const heldTest = testToken ? tokens.find((t) => t.mint === testToken.mint) : undefined;
+  const splCharged =
+    payment?.payTokenAmount && testToken && payment.payMint === testToken.mint
+      ? Number(payment.payTokenAmount) / 10 ** testToken.decimals
+      : heldTest?.inrPrice
+        ? ((inrAmount + feeInr) / heldTest.inrPrice) * 1.005
+        : 0;
+  const splRate = splCharged > 0 ? (inrAmount + feeInr) / splCharged : 0;
+
   // SOL: exact to 6 places (rounding to 4 showed 0.0013 here but 0.0012 on later screens for 0.001257).
-  const totalTokenAmount = token === 'USDC' ? usdcCharged.toFixed(2) : formatTokenAmount(solCharged, 6);
+  const totalTokenAmount =
+    token === 'USDC' ? usdcCharged.toFixed(2) : token === 'SOL' ? formatTokenAmount(solCharged, 6) : formatTokenAmount(splCharged, tokenDigits(splCharged));
+
+  // Price lock: a quote is good for PRICE_LOCK_MS from when it arrived; then the button refreshes it.
+  const quoted = payment && matchesToken(payment, token) ? payment : null;
+  const lockStart = quoted ? (quotedAt[quoted.paymentId] ?? Date.parse(quoted.createdAt)) : 0;
+  const secondsLeft = quoted ? Math.max(0, Math.ceil((lockStart + PRICE_LOCK_MS - now) / 1000)) : 0;
+  const quoteExpired = Boolean(quoted) && secondsLeft === 0;
+
+  useEffect(() => {
+    if (!quoted) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [quoted]);
 
   // Past payment hint from history for the selected payee
   const pastTx = useMemo(() => {
@@ -62,7 +103,7 @@ export default function ConfirmScreen() {
   useEffect(() => {
     let mounted = true;
     if (!draft || !draftParty || !draft.amountInr) return;
-    if (draft.payment && (draft.payment.payToken ?? 'USDC') === token) return;
+    if (draft.payment && matchesToken(draft.payment, token)) return;
     if (creatingRef.current) return;
     creatingRef.current = true;
     setLoading(true);
@@ -73,10 +114,13 @@ export default function ConfirmScreen() {
       merchantUpi: draftParty.upiId,
       inrAmount: draft.amountInr,
       walletAddress,
-      payToken: token,
+      payToken: payKind(token),
+      payMint: payKind(token) === 'SPL' ? token : undefined,
     })
       .then((p) => {
         if (mounted) {
+          setQuotedAt((m) => ({ ...m, [p.paymentId]: Date.now() }));
+          setNow(Date.now());
           dispatch({ type: 'setPayment', payment: p });
         }
       })
@@ -103,7 +147,31 @@ export default function ConfirmScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
 
     let p = draft.payment;
-    if (!p || (p.payToken ?? 'USDC') !== token) {
+    // Never let anyone sign an expired price: an expired quote is replaced, and the user sees the new one first.
+    if (p && matchesToken(p, token) && quoteExpired) {
+      cancelPayment(p.paymentId).catch(() => {});
+      p = null;
+      setLoading(true);
+      try {
+        const fresh = await createPayment({
+          merchantName: draftParty.name,
+          merchantUpi: draftParty.upiId,
+          inrAmount: draft.amountInr,
+          walletAddress: wallet.address || '11111111111111111111111111111111',
+          payToken: payKind(token),
+          payMint: payKind(token) === 'SPL' ? token : undefined,
+        });
+        setQuotedAt((m) => ({ ...m, [fresh.paymentId]: Date.now() }));
+        setNow(Date.now());
+        dispatch({ type: 'setPayment', payment: fresh });
+      } catch (err) {
+        logger.error('Confirm', 'Refreshing the price failed', { error: String(err) });
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+    if (!p || !matchesToken(p, token)) {
       setLoading(true);
       try {
         const walletAddress = wallet.address || '11111111111111111111111111111111';
@@ -112,8 +180,10 @@ export default function ConfirmScreen() {
           merchantUpi: draftParty.upiId,
           inrAmount: draft.amountInr,
           walletAddress,
-          payToken: token,
+          payToken: payKind(token),
+          payMint: payKind(token) === 'SPL' ? token : undefined,
         });
+        setQuotedAt((m) => ({ ...m, [p!.paymentId]: Date.now() }));
         dispatch({ type: 'setPayment', payment: p });
       } catch (err) {
         setLoading(false);
@@ -129,11 +199,21 @@ export default function ConfirmScreen() {
       usdc: p.usdcAmount,
       payToken: p.payToken,
       solAmount: p.solAmount,
+      payMint: p.payMint,
+      payTokenAmount: p.payTokenAmount,
     });
     router.push('/pay/processing');
   };
 
   const bankOrProvider = draftParty.bankName || draftParty.providerName;
+  const testHoldings = tokens.filter((t) => t.testLabel && t.amount > 0);
+  const fromBalance =
+    token === 'USDC'
+      ? floorTokenAmount(usdc, 2)
+      : token === 'SOL'
+        ? floorTokenAmount(sol, 4)
+        : formatTokenAmount(heldTest?.amount ?? 0, tokenDigits(heldTest?.amount ?? 0));
+  const fromLogo = token === 'USDC' ? tokenLogos.usdc : token === 'SOL' ? tokenLogos.sol : (heldTest?.logo ?? null);
   const vpaSub = bankOrProvider ? `${draftParty.upiId}, ${bankOrProvider}` : draftParty.upiId;
 
   return (
@@ -148,13 +228,30 @@ export default function ConfirmScreen() {
             onPress={handlePay}
             disabled={loading}
             accessibilityRole="button"
-            accessibilityLabel={`Pay ${totalTokenAmount} ${token}`}
+            accessibilityLabel={quoteExpired ? 'Price expired. Refresh price' : `Pay ${totalTokenAmount} ${symbol}`}
             style={[styles.payButton, loading && styles.payButtonDisabled]}
           >
             <Text variant="button" color={colors.action.onPrimary} style={styles.payButtonText}>
-              {loading ? 'Preparing quote...' : `Pay ${totalTokenAmount} ${token}`}
+              {loading ? 'Preparing quote...' : quoteExpired ? 'Refresh price' : `Pay ${totalTokenAmount} ${symbol}`}
             </Text>
           </Touchable>
+
+          {quoted ? (
+            <Text
+              variant="captionMedium"
+              color={quoteExpired ? colors.status.warning.fg : colors.text.secondary}
+              align="center"
+              accessibilityLiveRegion="polite"
+            >
+              {quoteExpired ? 'Price expired. Refresh to see the current price.' : `Price locked · ${mmss(secondsLeft)}`}
+            </Text>
+          ) : null}
+
+          {testToken && heldTest?.inrPrice && splCharged > 0 ? (
+            <Text variant="captionMedium" color={colors.text.secondary} align="center">
+              {`≈ ${formatINR(splCharged * heldTest.inrPrice)} worth of test ${symbol}, incl. all fees`}
+            </Text>
+          ) : null}
 
           {token === 'SOL' ? (
             <Text variant="captionMedium" color={colors.text.secondary} align="center">
@@ -166,7 +263,7 @@ export default function ConfirmScreen() {
           <Text variant="caption" color={colors.text.secondary} align="center" style={styles.footnote}>
             {token === 'USDC'
               ? 'Your USDC is sent on Solana, then the shop is paid in rupees over UPI.'
-              : 'Your SOL is swapped to USDC on Solana, then the shop is paid in rupees over UPI.'}
+              : `Your ${symbol} is swapped to USDC on Solana, then the shop is paid in rupees over UPI.`}
           </Text>
         </View>
       }
@@ -190,19 +287,16 @@ export default function ConfirmScreen() {
       <Touchable
         onPress={() => setPayWithSheetOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={`From: ${token}, ${token === 'USDC' ? floorTokenAmount(usdc, 2) : floorTokenAmount(sol, 4)} ${token}. Tap to change token.`}
+        accessibilityLabel={`From: ${symbol}, ${fromBalance} ${symbol}${testToken ? ', devnet test token' : ''}. Tap to change token.`}
         style={styles.fromRow}
       >
         <View style={styles.fromLeft}>
           <Text variant="body" color={colors.text.secondary}>
             From:{' '}
           </Text>
-          <Image
-            source={token === 'USDC' ? tokenLogos.usdc : tokenLogos.sol}
-            style={styles.tokenIcon}
-          />
+          {fromLogo ? <Image source={fromLogo} style={styles.tokenIcon} /> : null}
           <Text variant="bodyMedium" color={colors.text.primary} style={styles.tokenText}>
-            {`${token === 'USDC' ? floorTokenAmount(usdc, 2) : floorTokenAmount(sol, 4)} ${token}`}
+            {`${fromBalance} ${symbol}${testToken ? ' (test)' : ''}`}
           </Text>
         </View>
         <Icon name="chevronDown" size={20} color={colors.text.secondary} />
@@ -268,9 +362,11 @@ export default function ConfirmScreen() {
           <Text variant="body" color={colors.text.secondary}>
             You pay
           </Text>
-          <Text variant="bodyMedium" color={colors.text.primary}>
-            {`${totalTokenAmount} ${token}`}
-          </Text>
+          <Swap swapKey={`${token}:${totalTokenAmount}`} kind="digit">
+            <Text variant="bodyMedium" color={colors.text.primary}>
+              {`${totalTokenAmount} ${symbol}`}
+            </Text>
+          </Swap>
         </View>
 
         <View style={styles.breakdownRow}>
@@ -280,7 +376,9 @@ export default function ConfirmScreen() {
           <Text variant="bodyMedium" color={colors.text.primary}>
             {token === 'USDC'
               ? `1 USDC = ₹${effectiveRate.toFixed(2)}`
-              : solRate > 0 ? `1 SOL = ₹${solRate.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
+              : token === 'SOL'
+                ? solRate > 0 ? `1 SOL = ₹${solRate.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'
+                : splRate > 0 ? `1 ${symbol} = ₹${splRate.toLocaleString('en-IN', { maximumSignificantDigits: 4 })}` : '—'}
           </Text>
         </View>
 
@@ -290,10 +388,16 @@ export default function ConfirmScreen() {
               Swap
             </Text>
             <Text variant="bodyMedium" color={colors.text.primary}>
-              SOL to USDC, via Jupiter price
+              {token === 'SOL' ? 'SOL to USDC, via Jupiter price' : `Test ${symbol} to USDC`}
             </Text>
           </View>
         )}
+
+        {testToken ? (
+          <Text variant="caption" color={colors.text.secondary}>
+            {`Price data by CoinGecko · ${testToken.label}`}
+          </Text>
+        ) : null}
 
         <View style={styles.breakdownRow}>
           <Text variant="body" color={colors.text.secondary}>
@@ -309,7 +413,7 @@ export default function ConfirmScreen() {
             Network fee
           </Text>
           <Text variant="bodyMedium" color={colors.text.primary}>
-            {token === 'SOL' ? '~0.00001 SOL' : '~0.000005 SOL'}
+            {token === 'USDC' ? '~0.000005 SOL' : '~0.00001 SOL'}
           </Text>
         </View>
 
@@ -371,6 +475,48 @@ export default function ConfirmScreen() {
             </View>
             {token === 'SOL' && <Icon name="check" size={20} color={colors.action.primary} />}
           </Touchable>
+
+          {testHoldings.map((t) => {
+            const needInr = inrAmount + feeInr;
+            const short = t.inrValue !== undefined && t.inrValue < needInr * 1.005;
+            const selected = token === t.mint;
+            return (
+              <Touchable
+                key={t.mint}
+                disabled={short}
+                onPress={() => {
+                  setToken(t.mint);
+                  setPayWithSheetOpen(false);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: short, selected }}
+                accessibilityLabel={`${t.symbol}, ${t.testLabel}, ${formatTokenAmount(t.amount, tokenDigits(t.amount))} ${t.symbol}${
+                  t.inrValue !== undefined ? `, worth ${formatINR(t.inrValue)}` : ''
+                }${short ? ', not enough' : ''}`}
+                style={[styles.tokenOption, selected && styles.tokenOptionSelected, short && styles.tokenOptionDisabled]}
+              >
+                {t.logo ? <Image source={t.logo} style={styles.sheetTokenLogo} /> : <Avatar size={32} initials={t.symbol.slice(0, 2)} />}
+                <View style={styles.tokenMeta}>
+                  <Text variant="bodySemibold" color={colors.text.primary}>
+                    {`${t.symbol} (test)`}
+                  </Text>
+                  <Text variant="caption" color={colors.text.secondary} numberOfLines={1}>
+                    {`${formatTokenAmount(t.amount, tokenDigits(t.amount))} ${t.symbol}${t.inrValue !== undefined ? ` · ${formatINR(t.inrValue)}` : ''}`}
+                  </Text>
+                  <Text variant="caption" color={short ? colors.status.warning.fg : colors.text.secondary} numberOfLines={1}>
+                    {short ? 'Not enough' : t.testLabel}
+                  </Text>
+                </View>
+                {selected && <Icon name="check" size={20} color={colors.action.primary} />}
+              </Touchable>
+            );
+          })}
+
+          {testHoldings.length > 0 ? (
+            <Text variant="caption" color={colors.text.secondary} align="center">
+              Price data by CoinGecko
+            </Text>
+          ) : null}
         </View>
       </BottomSheet>
     </Screen>
@@ -541,6 +687,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.hairline,
     gap: space.md,
+  },
+  tokenOptionDisabled: {
+    backgroundColor: colors.bg,
   },
   tokenOptionSelected: {
     borderColor: colors.action.primary,

@@ -3,6 +3,7 @@ import { PublicKey } from '@solana/web3.js';
 import { connection, TOKEN_PROGRAM_ID } from './solana';
 import { getTokenPrices, type TokenPriceInfo } from '@/api/swap';
 import { tokenLogos } from '@/theme';
+import { TEST_TOKENS } from './testTokens';
 
 export const DEVNET_USDC_MINT = '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU';
 export const MAINNET_USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
@@ -12,9 +13,12 @@ export type TokenInfo = {
   mint: string;
   symbol: string;
   name: string;
-  logo: ImageSourcePropType;
+  /** null: no logo asset; show the symbol's initials instead. */
+  logo: ImageSourcePropType | null;
   decimals: number;
   amount: number;
+  /** Set for devnet test tokens: "devnet test token · priced as BONK". */
+  testLabel?: string;
   baseUnits: bigint;
   usdPrice?: number;
   inrPrice?: number;
@@ -22,13 +26,18 @@ export type TokenInfo = {
   change24h?: number | null;
 };
 
-export const KNOWN_TOKENS: Record<string, { symbol: string; name: string; logo: ImageSourcePropType; decimals: number }> = {
+const TEST_LOGOS: Record<string, ImageSourcePropType | null> = { BONK: tokenLogos.bonk, JUP: tokenLogos.jup, SKR: null };
+
+export const KNOWN_TOKENS: Record<string, { symbol: string; name: string; logo: ImageSourcePropType | null; decimals: number; testLabel?: string }> = {
   [SOL_MINT]: { symbol: 'SOL', name: 'Solana', logo: tokenLogos.sol, decimals: 9 },
   [DEVNET_USDC_MINT]: { symbol: 'USDC', name: 'USD Coin', logo: tokenLogos.usdc, decimals: 6 },
   [MAINNET_USDC_MINT]: { symbol: 'USDC', name: 'USD Coin', logo: tokenLogos.usdc, decimals: 6 },
   Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: { symbol: 'USDT', name: 'Tether USD', logo: tokenLogos.usdt, decimals: 6 },
   JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN: { symbol: 'JUP', name: 'Jupiter', logo: tokenLogos.jup, decimals: 6 },
   DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263: { symbol: 'BONK', name: 'Bonk', logo: tokenLogos.bonk, decimals: 5 },
+  ...Object.fromEntries(
+    TEST_TOKENS.map((t) => [t.mint, { symbol: t.symbol, name: `${t.symbol} (test)`, logo: TEST_LOGOS[t.symbol] ?? null, decimals: t.decimals, testLabel: t.label }]),
+  ),
 };
 
 /**
@@ -98,7 +107,7 @@ export async function loadWalletTokens(ownerAddress: string): Promise<{
     const known = KNOWN_TOKENS[mint];
     const symbol = known?.symbol ?? mint.slice(0, 4).toUpperCase();
     const name = known?.name ?? `Token ${mint.slice(0, 4)}...`;
-    const logo = known?.logo ?? tokenLogos.sol;
+    const logo = known ? known.logo : null;
     const decimals = known?.decimals ?? item.decimals;
     const amount = Number(item.baseUnits) / 10 ** decimals;
 
@@ -127,6 +136,7 @@ export async function loadWalletTokens(ownerAddress: string): Promise<{
       inrPrice: priceInfo?.inrPrice,
       inrValue,
       change24h: priceInfo?.change24h,
+      testLabel: known?.testLabel,
     });
   }
 

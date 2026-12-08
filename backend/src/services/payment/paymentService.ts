@@ -10,6 +10,9 @@ import { quoteInr } from '../quote/quoteService.js';
 import { buildPayWithSolTx, buildPayWithTokenTx, rebuildPayWithSolTx, rebuildPayWithTokenTx, type PayWithSolResult } from '../swap/desk.js';
 import { transition } from './paymentStateService.js';
 
+/** How long a SOL or token price stays signable: the app's 120 s lock plus 60 s for the wallet. */
+export const DESK_PRICE_LOCK_MS = 180_000;
+
 export type CreatePaymentInput = {
   merchantName: string;
   merchantUpi: string;
@@ -185,6 +188,10 @@ export async function solPaymentTx(id: string): Promise<string> {
   }
   if (payment.status !== 'CREATED') {
     throw new HttpError(409, 'INVALID_STATUS', `Payment is ${payment.status}; a transaction can only be built before it is paid`);
+  }
+  // The app locks a desk price for 120 s; allow 60 s more for the wallet approval. After that the price is stale.
+  if (Date.now() - payment.createdAt.getTime() > DESK_PRICE_LOCK_MS) {
+    throw new HttpError(409, 'QUOTE_EXPIRED', 'This price has expired. Go back and refresh the price.');
   }
   const [payer] = await db.select({ walletAddress: users.walletAddress }).from(users).where(eq(users.id, payment.userId));
   if (!payer) throw notFound('Payer');
