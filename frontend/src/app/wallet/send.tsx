@@ -50,7 +50,7 @@ export default function SendScreen() {
   const available = token === 'USDC' ? usdc : Math.max(0, sol - NETWORK_FEE_SOL);
   const value = Number(amount) || 0;
   // ₹ is shown for USDC only: the app has no live SOL price, so it doesn't invent one.
-  const inr = token === 'USDC' ? value * rate : null;
+  const inr = token === 'USDC' && rate > 0 ? value * rate : null;
   const validTo = isAddress(to);
   const over = value > available;
   const ready = validTo && value > 0 && !over;

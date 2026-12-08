@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
 import { listPayments, type Payment } from '@/api/payments';
-import { RATE, SCANNED_MERCHANT, parties, type Party, type PartyId, type Transaction } from '@/data/mock';
+import { SCANNED_MERCHANT, parties, type Party, type PartyId, type Transaction } from '@/data/mock';
 import { paymentToTransaction, paidWith } from '@/lib/history';
 import { inrToUsdc } from '@/lib/format';
 import { useWallet, type WalletService } from '@/wallet';
@@ -177,7 +177,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Ctx>(() => {
     const draftParty = state.draft ? (state.draft.party ?? parties[state.draft.partyId] ?? null) : null;
-    const rate = balance.config?.usdcInrRate ?? RATE;
+    // 0 = not loaded yet. Never a made-up rate: screens show "—" until the live one arrives.
+    const rate = balance.config?.usdcInrRate ?? 0;
     const usdc = state.previewEmptyWallet ? 0 : (balance.balances?.usdc ?? 0);
     const sol = state.previewEmptyWallet ? 0 : (balance.balances?.sol ?? 0);
     const balanceLoaded = state.previewEmptyWallet ? true : balance.loaded;

@@ -128,7 +128,7 @@ export default function HomeScreen() {
           <Icon name="card" size={16} color={colors.text.primary} />
           <Text variant="captionMedium" color={colors.text.primary}>
             {selectedToken === 'USDC'
-              ? `1 USDC = ₹${rate.toFixed(2)}`
+              ? rate > 0 ? `1 USDC = ₹${rate.toFixed(2)}` : '1 USDC = —'
               : solRate > 0 ? `1 SOL = ₹${solRate.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '1 SOL = —'}
           </Text>
         </Touchable>
