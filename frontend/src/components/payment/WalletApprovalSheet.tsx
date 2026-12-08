@@ -25,6 +25,8 @@ type Props = {
   onReject: () => void;
   payToken?: 'USDC' | 'SOL';
   solAmount?: string;
+  /** Overrides "You pay" for token payments, e.g. "5.025 BONK (test)". */
+  payLabel?: string;
 };
 
 /**
@@ -48,9 +50,12 @@ export function WalletApprovalSheet({
   onReject,
   payToken = 'USDC',
   solAmount,
+  payLabel,
 }: Props) {
   const problem = blocker ?? error ?? null;
-  const payAmountStr = payToken === 'SOL' && solAmount
+  const payAmountStr = payLabel
+    ? payLabel
+    : payToken === 'SOL' && solAmount
     ? `${formatSolLamports(solAmount)} SOL`
     : formatUSDC(usdc);
 

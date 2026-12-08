@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { HttpError } from '../../utils/errors.js';
+import { TEST_TOKENS } from '../market/testTokens.js';
 
 export const DEVNET_USDC_MINT = '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU';
 export const MAINNET_USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
@@ -10,6 +11,8 @@ export const MINT_MAP: Record<string, string> = {
   [DEVNET_USDC_MINT]: MAINNET_USDC_MINT,
   USDC: MAINNET_USDC_MINT,
   SOL: SOL_MINT,
+  // Devnet test tokens are priced as their mainnet tokens.
+  ...Object.fromEntries(TEST_TOKENS.map((t) => [t.devnetMint, t.mainnetMint])),
 };
 
 export function toMainnetMint(mint: string): string {

@@ -4,6 +4,7 @@ import { colors, layout, space } from '@/theme';
 import { formatINR } from '@/lib/format';
 import { Text } from '../primitives/Text';
 import { Touchable } from '../primitives/Touchable';
+import { Avatar } from '../primitives/Avatar';
 
 type Props = {
   symbol: string;
@@ -60,7 +61,7 @@ export function TokenRow({
       accessibilityLabel={`${name}, ${displayAmount}, value ${displayInr}, change ${changeFormatted}`}
       style={styles.row}
     >
-      <Image source={logo} style={styles.logo} accessible={false} />
+      {logo ? <Image source={logo} style={styles.logo} accessible={false} /> : <Avatar size={layout.avatar + 4} initials={symbol.slice(0, 2)} />}
       <View style={styles.main}>
         <Text variant="bodyLMedium" numberOfLines={1}>
           {name}

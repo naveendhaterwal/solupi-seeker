@@ -29,9 +29,10 @@ export type TransferInstructions = {
   amount: string;
   recipient: string;
   memo: string;
-  payToken?: 'USDC' | 'SOL';
+  payToken?: 'USDC' | 'SOL' | 'SPL';
   solAmount?: string;
-  txBase64?: string;
+  payMint?: string;
+  payTokenAmount?: string;
 };
 
 export type Payment = {
@@ -44,9 +45,11 @@ export type Payment = {
   feeInr?: number;
   usdcAmount: number;
   exchangeRate: number;
-  payToken?: 'USDC' | 'SOL';
+  payToken?: 'USDC' | 'SOL' | 'SPL';
   solAmount?: string;
-  txBase64?: string;
+  /** SPL payments: the devnet test-token mint and the base units locked at creation. */
+  payMint?: string;
+  payTokenAmount?: string;
   solanaSignature: string | null;
   solanaStatus: 'NOT_SUBMITTED' | 'PENDING' | 'CONFIRMED' | 'FAILED';
   upiUri: string | null;
@@ -92,7 +95,8 @@ export const createPayment = (input: {
   inrAmount: number;
   walletAddress: string;
   payerContact?: string;
-  payToken?: 'USDC' | 'SOL';
+  payToken?: 'USDC' | 'SOL' | 'SPL';
+  payMint?: string;
 }) => api<Payment>('POST', '/payments', input);
 
 export const getPaymentStatus = (id: string) => api<Payment>('GET', `/payments/${id}`);
@@ -103,7 +107,7 @@ export const listPayments = (wallet: string) => api<Payment[]>('GET', `/payments
 /** Hands the signature to the backend, which verifies it independently. */
 export const submitSolanaTransaction = (id: string, signature: string) => api<Payment>('POST', `/payments/${id}/solana`, { signature });
 
-/** A fresh, desk-signed pay-with-SOL transaction at the locked SOL amount. Fetch right before signing: blockhashes expire in ~60-90 s. */
+/** A fresh, desk-signed pay-with-SOL or pay-with-token transaction at the locked SOL amount. Fetch right before signing: blockhashes expire in ~60-90 s. */
 export const getSolPaymentTx = (id: string) => api<{ txBase64: string }>('POST', `/payments/${id}/sol-tx`);
 
 export const cancelPayment = (id: string) => api<Payment>('POST', `/payments/${id}/cancel`);

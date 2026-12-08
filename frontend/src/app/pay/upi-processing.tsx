@@ -6,12 +6,13 @@ import { Avatar, Button, ExplorerLink, ProgressTimeline, Screen, Text, TextButto
 import { demoConfirmUpi } from '@/api/payments';
 import { resolvePartyVisual } from '@/lib/brands';
 import { explorerTxUrl } from '@/lib/explorer';
-import { formatINR, formatSolLamports } from '@/lib/format';
+import { formatINR, formatSolLamports, formatTokenAmount } from '@/lib/format';
 import { useBlockBack } from '@/lib/useBlockBack';
 import { usePaymentStatus } from '@/lib/usePaymentStatus';
 import { useAppState } from '@/state/AppState';
 import { colors, layout, radius, space } from '@/theme';
 import { logger } from '@/lib/remoteLogger';
+import { findTestToken } from '@/wallet/testTokens';
 
 const isSolPayment = (p: { payToken?: string; transfer?: { payToken?: string } | null }) => p.payToken === 'SOL' || p.transfer?.payToken === 'SOL';
 
@@ -60,6 +61,7 @@ export default function UpiProcessingScreen() {
 
   const isSol = payment.payToken === 'SOL' || payment.transfer?.payToken === 'SOL';
   const solLamports = payment.solAmount || payment.transfer?.solAmount;
+  const splToken = payment.payToken === 'SPL' && payment.payMint ? findTestToken(payment.payMint) : undefined;
   const usdc = `${payment.usdcAmount.toFixed(2)} USDC`;
   const demoMode = balance.config?.demoMode ?? false;
   const simulated = payment.messageStatus === 'SIMULATED';
@@ -72,7 +74,13 @@ export default function UpiProcessingScreen() {
   const elapsedPct = remaining !== null ? ((OPERATOR_WINDOW_S - remaining) / OPERATOR_WINDOW_S) * 100 : 0;
 
   const steps: TimelineStep[] = [
-    isSol
+    splToken && payment.payTokenAmount
+      ? {
+          title: `Paid ${formatTokenAmount(Number(payment.payTokenAmount) / 10 ** splToken.decimals, splToken.decimals)} test ${splToken.symbol}`,
+          detail: `Swapped to ${usdc} on Solana`,
+          state: 'done',
+        }
+      : isSol
       ? { title: `Paid ${solLamports ? formatSolLamports(solLamports) : '—'} SOL`, detail: `Swapped to ${usdc} on Solana`, state: 'done' }
       : { title: `Paid ${usdc}`, detail: 'Confirmed on Solana', state: 'done' },
     simulated
@@ -137,7 +145,10 @@ export default function UpiProcessingScreen() {
 
       {demoMode && payment.status === 'WAITING_FOR_UPI' && (
         <View style={styles.demo}>
-          <TextButton label={simulating ? 'Approving…' : 'Simulate operator approval (demo)'} onPress={() => { if (!simulating) void simulate(); }} />
+          <TextButton label={simulating ? 'Approving…' : 'Simulate merchant payout (DEMO)'} onPress={() => { if (!simulating) void simulate(); }} />
+          <Text variant="caption" tone="secondary" align="center">
+            Judge mode: no real rupees move.
+          </Text>
         </View>
       )}
       {payment.solanaSignature && <ExplorerLink url={explorerTxUrl(payment.solanaSignature)} />}
@@ -154,5 +165,5 @@ const styles = StyleSheet.create({
   fill: { height: '100%', backgroundColor: colors.action.primary, borderRadius: radius.pill },
   timeline: { marginTop: space.xl, paddingHorizontal: space.xs },
   flex: { flex: 1 },
-  demo: { alignItems: 'center', marginBottom: space.sm },
+  demo: { alignItems: 'center', gap: space.xxs, marginBottom: space.sm },
 });

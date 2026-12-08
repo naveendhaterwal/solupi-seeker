@@ -8,6 +8,7 @@ import {
 } from '../services/market/coingecko.js';
 import { DEVNET_USDC_MINT, MAINNET_USDC_MINT, SOL_MINT } from '../services/swap/jupiter.js';
 import { HttpError } from '../utils/errors.js';
+import { TEST_TOKENS } from '../services/market/testTokens.js';
 
 export const marketRouter = Router();
 
@@ -47,6 +48,13 @@ export function roundUpTokenAmount(inr: number, inrPerToken: number, decimals: n
   const factor = 10 ** decimals;
   return Math.ceil((inr / inrPerToken) * factor) / factor;
 }
+
+/** GET /api/market/tokens: the devnet test tokens the app can pay with (public data only). */
+marketRouter.get('/tokens', (_req, res) => {
+  res.json({
+    tokens: TEST_TOKENS.map(({ symbol, label, devnetMint, mainnetMint, decimals }) => ({ symbol, label, mint: devnetMint, mainnetMint, decimals })),
+  });
+});
 
 marketRouter.get('/quote', async (req, res, next) => {
   try {

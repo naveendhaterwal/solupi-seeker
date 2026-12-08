@@ -7,8 +7,11 @@ import { HttpError, notFound } from '../../utils/errors.js';
 import { log, maskContact } from '../../utils/logger.js';
 import { toBaseUnits } from '../../utils/money.js';
 import { quoteInr } from '../quote/quoteService.js';
-import { buildPayWithSolTx, rebuildPayWithSolTx, type PayWithSolResult } from '../swap/desk.js';
+import { buildPayWithSolTx, buildPayWithTokenTx, rebuildPayWithSolTx, rebuildPayWithTokenTx, type PayWithSolResult } from '../swap/desk.js';
 import { transition } from './paymentStateService.js';
+
+/** How long a SOL or token price stays signable: the app's 120 s lock plus 60 s for the wallet. */
+export const DESK_PRICE_LOCK_MS = 180_000;
 
 export type CreatePaymentInput = {
   merchantName: string;
@@ -16,7 +19,8 @@ export type CreatePaymentInput = {
   inrAmount: number;
   payerContact?: string;
   walletAddress: string;
-  payToken?: 'USDC' | 'SOL';
+  payToken?: 'USDC' | 'SOL' | 'SPL';
+  payMint?: string;
 };
 
 export async function createPayment(input: CreatePaymentInput): Promise<Payment> {
@@ -31,6 +35,16 @@ export async function createPayment(input: CreatePaymentInput): Promise<Payment>
       paymentId: id,
       payerWallet: input.walletAddress,
       usdcAmountBase: toBaseUnits(quote.usdcAmount, env.USDC_DECIMALS),
+    });
+  }
+  // SPL test tokens: CoinGecko prices the token; the amount is locked on the payment row.
+  let tokenResult: { tokenAmount: string; mint: string } | null = null;
+  if (input.payToken === 'SPL') {
+    tokenResult = await buildPayWithTokenTx({
+      paymentId: id,
+      payerWallet: input.walletAddress,
+      usdcAmountBase: toBaseUnits(quote.usdcAmount, env.USDC_DECIMALS),
+      mint: input.payMint ?? '',
     });
   }
 
@@ -53,6 +67,8 @@ export async function createPayment(input: CreatePaymentInput): Promise<Payment>
         exchangeRate: quote.exchangeRate.toFixed(4),
         payToken: input.payToken ?? 'USDC',
         solLamports: solResult?.solAmount ?? null,
+        payMint: tokenResult?.mint ?? null,
+        payTokenAmount: tokenResult?.tokenAmount ?? null,
         payerContact: input.payerContact ?? null,
         expiresAt,
       })
@@ -68,7 +84,8 @@ export async function createPayment(input: CreatePaymentInput): Promise<Payment>
         feeInr: quote.feeInr,
         payToken: input.payToken ?? 'USDC',
         solAmount: solResult?.solAmount,
-        txBase64: solResult?.txBase64,
+        payMint: tokenResult?.mint,
+        payTokenAmount: tokenResult?.tokenAmount,
       },
     });
     return created!;
@@ -81,6 +98,8 @@ export async function createPayment(input: CreatePaymentInput): Promise<Payment>
     rate: quote.exchangeRate,
     payToken: input.payToken ?? 'USDC',
     solAmount: solResult?.solAmount,
+    payMint: tokenResult?.mint,
+    payTokenAmount: tokenResult?.tokenAmount,
     payer: input.payerContact ? maskContact(input.payerContact) : null,
   });
   return payment;
@@ -157,23 +176,39 @@ export async function getWaitingForUpiMap(ids: string[]): Promise<Map<string, st
 }
 
 /**
- * A fresh desk-signed transaction for a SOL payment, built at signing time (blockhashes expire in
- * ~60-90 s). The SOL amount is the one locked at creation, so the user pays exactly what Confirm showed.
+ * A fresh desk-signed transaction for a SOL or SPL-token payment, built at signing time (blockhashes
+ * expire in ~60-90 s). The amount is the one locked at creation, so the user pays exactly what Confirm showed.
  */
 export async function solPaymentTx(id: string): Promise<string> {
   const payment = await getPayment(id);
-  if (payment.payToken !== 'SOL' || !payment.solLamports) {
-    throw new HttpError(409, 'NOT_A_SOL_PAYMENT', 'This payment is not paid with SOL');
+  const isSol = payment.payToken === 'SOL' && Boolean(payment.solLamports);
+  const isSpl = payment.payToken === 'SPL' && Boolean(payment.payMint && payment.payTokenAmount);
+  if (!isSol && !isSpl) {
+    throw new HttpError(409, 'NOT_A_DESK_PAYMENT', 'This payment is paid directly in USDC');
   }
   if (payment.status !== 'CREATED') {
     throw new HttpError(409, 'INVALID_STATUS', `Payment is ${payment.status}; a transaction can only be built before it is paid`);
   }
+  // The app locks a desk price for 120 s; allow 60 s more for the wallet approval. After that the price is stale.
+  if (Date.now() - payment.createdAt.getTime() > DESK_PRICE_LOCK_MS) {
+    throw new HttpError(409, 'QUOTE_EXPIRED', 'This price has expired. Go back and refresh the price.');
+  }
   const [payer] = await db.select({ walletAddress: users.walletAddress }).from(users).where(eq(users.id, payment.userId));
   if (!payer) throw notFound('Payer');
+  const usdcAmountBase = toBaseUnits(payment.usdcAmount, env.USDC_DECIMALS);
+  if (isSpl) {
+    return rebuildPayWithTokenTx({
+      paymentId: payment.id,
+      payerWallet: payer.walletAddress,
+      mint: payment.payMint!,
+      tokenAmount: BigInt(payment.payTokenAmount!),
+      usdcAmountBase,
+    });
+  }
   return rebuildPayWithSolTx({
     paymentId: payment.id,
     payerWallet: payer.walletAddress,
-    solAmountLamports: BigInt(payment.solLamports),
-    usdcAmountBase: toBaseUnits(payment.usdcAmount, env.USDC_DECIMALS),
+    solAmountLamports: BigInt(payment.solLamports!),
+    usdcAmountBase,
   });
 }

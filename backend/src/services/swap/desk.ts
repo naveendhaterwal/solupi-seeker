@@ -10,6 +10,8 @@ import {
 } from '@solana/web3.js';
 import { env } from '../../config/env.js';
 import { HttpError } from '../../utils/errors.js';
+import { getInrPrice } from '../market/coingecko.js';
+import { findTestToken } from '../market/testTokens.js';
 import {
   DEVNET_USDC_MINT,
   SOL_MINT,
@@ -73,29 +75,6 @@ export type SwapQuoteResult = {
   expiresAt: number;
   txBase64: string;
 };
-
-export type StoredQuote = {
-  quoteId: string;
-  wallet: string;
-  inMint: string;
-  outMint: string;
-  inAmount: string;
-  outAmount: string;
-  feeAmount: string;
-  expiresAt: number;
-};
-
-const quotesMap = new Map<string, StoredQuote>();
-
-export function getStoredQuote(quoteId: string): StoredQuote | undefined {
-  const quote = quotesMap.get(quoteId);
-  if (!quote) return undefined;
-  if (Date.now() > quote.expiresAt) {
-    quotesMap.delete(quoteId);
-    return undefined;
-  }
-  return quote;
-}
 
 export type BuildSwapTxParams = {
   wallet: string;
@@ -356,18 +335,6 @@ export async function buildSwapTx(params: BuildSwapTxParams): Promise<SwapQuoteR
     }
   }
 
-  // Store quote in memory
-  quotesMap.set(quoteId, {
-    quoteId,
-    wallet: params.wallet,
-    inMint,
-    outMint,
-    inAmount: inAmountBig.toString(),
-    outAmount: outAmount.toString(),
-    feeAmount: feeAmount.toString(),
-    expiresAt,
-  });
-
   // Calculate rate for display
   let price = 0;
   if (isSolToUsdc) {
@@ -417,31 +384,6 @@ export type PayWithSolResult = {
   solAmount: string; // lamports base units as string
   txBase64: string;
 };
-
-export type SolPaymentInfo = {
-  paymentId: string;
-  payerWallet: string;
-  solAmount: string;
-  solAmountBig: bigint;
-  txBase64: string;
-  expiresAt: number;
-};
-
-const solPaymentsMap = new Map<string, SolPaymentInfo>();
-
-export function storeSolPayment(info: SolPaymentInfo): void {
-  solPaymentsMap.set(info.paymentId, info);
-}
-
-export function getSolPayment(paymentId: string): SolPaymentInfo | undefined {
-  const p = solPaymentsMap.get(paymentId);
-  if (!p) return undefined;
-  if (Date.now() > p.expiresAt) {
-    solPaymentsMap.delete(paymentId);
-    return undefined;
-  }
-  return p;
-}
 
 /**
  * Builds an atomic devnet transaction for paying with SOL:
@@ -513,15 +455,6 @@ export async function buildPayWithSolTx(params: BuildPayWithSolTxParams): Promis
     treasuryAddr,
     solAmountLamports,
     usdcAmountBase,
-  });
-
-  storeSolPayment({
-    paymentId: params.paymentId,
-    payerWallet: params.payerWallet,
-    solAmount: solAmountLamports.toString(),
-    solAmountBig: solAmountLamports,
-    txBase64,
-    expiresAt: Date.now() + 600_000, // 10 minutes
   });
 
   return {
@@ -639,4 +572,185 @@ export async function rebuildPayWithSolTx(params: {
     solAmountLamports: params.solAmountLamports,
     usdcAmountBase: params.usdcAmountBase,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Pay with an SPL token (devnet test tokens), priced by CoinGecko.
+// ---------------------------------------------------------------------------
+
+/** Price source for the desk: USD per whole token of a (devnet) mint. Injected in tests. */
+export type UsdPriceFn = (mint: string) => Promise<number>;
+
+const coingeckoUsd: UsdPriceFn = async (mint) => {
+  const p = await getInrPrice(mint);
+  if (!p.usdPerToken || p.usdPerToken <= 0) {
+    throw new HttpError(502, 'MARKET_UNAVAILABLE', 'No USD price for this token');
+  }
+  return p.usdPerToken;
+};
+
+/**
+ * Token base units the user owes for `usdcAmountBase` plus the 0.5% desk fee, at `usdPerToken`.
+ * Rounded UP, so the desk is never short by a rounding step.
+ */
+export function tokenAmountForUsdc(usdcAmountBase: bigint, usdPerToken: number, decimals: number): bigint {
+  if (!(usdPerToken > 0) || !Number.isFinite(usdPerToken)) {
+    throw new HttpError(502, 'MARKET_UNAVAILABLE', 'Invalid token price');
+  }
+  const totalUsdc = usdcAmountBase + (usdcAmountBase * 5n) / 1000n;
+  const units = Math.ceil((Number(totalUsdc) / 1e6 / usdPerToken) * 10 ** decimals);
+  if (!Number.isSafeInteger(units) || units <= 0) {
+    throw new HttpError(400, 'INVALID_AMOUNT', 'Token amount out of range');
+  }
+  return BigInt(units);
+}
+
+export type BuildPayWithTokenTxParams = {
+  paymentId: string;
+  payerWallet: string;
+  usdcAmountBase: bigint;
+  mint: string;
+  connectionOverride?: Connection;
+  deskKeypairOverride?: Keypair;
+  treasuryAddressOverride?: string;
+  usdPriceFn?: UsdPriceFn;
+};
+
+/**
+ * Prices an SPL-token payment and builds its atomic transaction:
+ * user token -> desk, desk USDC -> treasury (exact), memo = payment ID. feePayer = user.
+ */
+export async function buildPayWithTokenTx(
+  params: BuildPayWithTokenTxParams,
+): Promise<{ tokenAmount: string; mint: string; txBase64: string }> {
+  const token = findTestToken(params.mint);
+  if (!token) throw new HttpError(400, 'UNSUPPORTED_TOKEN', 'This token cannot be used to pay');
+  const deskKp = params.deskKeypairOverride ?? getDeskKeypair();
+  const conn = params.connectionOverride ?? new Connection(env.SOLANA_RPC_URL, 'confirmed');
+  const usdcAmountBase = params.usdcAmountBase;
+  if (usdcAmountBase <= 0n) throw new HttpError(400, 'INVALID_AMOUNT', 'Amount must be greater than zero');
+  if (usdcAmountBase + (usdcAmountBase * 5n) / 1000n > 5_000_000n) {
+    throw new HttpError(400, 'SWAP_TOO_LARGE', 'Payment exceeds 5 USDC swap desk cap');
+  }
+
+  const deskUsdcAta = associatedTokenAddress(deskKp.publicKey, new PublicKey(DEVNET_USDC_MINT));
+  try {
+    const bal = await conn.getTokenAccountBalance(deskUsdcAta);
+    const available = bal?.value?.amount ? BigInt(bal.value.amount) : 0n;
+    if (available < usdcAmountBase) throw new HttpError(409, 'DESK_LIQUIDITY', 'Insufficient desk liquidity');
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(409, 'DESK_LIQUIDITY', 'Insufficient desk liquidity', err);
+  }
+
+  const usdPerToken = await (params.usdPriceFn ?? coingeckoUsd)(token.devnetMint);
+  const tokenAmount = tokenAmountForUsdc(usdcAmountBase, usdPerToken, token.decimals);
+  const txBase64 = await rebuildPayWithTokenTx({
+    paymentId: params.paymentId,
+    payerWallet: params.payerWallet,
+    mint: token.devnetMint,
+    tokenAmount,
+    usdcAmountBase,
+    connectionOverride: conn,
+    deskKeypairOverride: deskKp,
+    treasuryAddressOverride: params.treasuryAddressOverride,
+  });
+  return { tokenAmount: tokenAmount.toString(), mint: token.devnetMint, txBase64 };
+}
+
+/** Builds (or rebuilds at signing time) the SPL-token payment tx at an already-locked token amount. */
+export async function rebuildPayWithTokenTx(params: {
+  paymentId: string;
+  payerWallet: string;
+  mint: string;
+  tokenAmount: bigint;
+  usdcAmountBase: bigint;
+  connectionOverride?: Connection;
+  deskKeypairOverride?: Keypair;
+  treasuryAddressOverride?: string;
+}): Promise<string> {
+  const token = findTestToken(params.mint);
+  if (!token) throw new HttpError(400, 'UNSUPPORTED_TOKEN', 'This token cannot be used to pay');
+  const deskKp = params.deskKeypairOverride ?? getDeskKeypair();
+  const conn = params.connectionOverride ?? new Connection(env.SOLANA_RPC_URL, 'confirmed');
+  const treasuryAddr = params.treasuryAddressOverride ?? env.SOLANA_TREASURY_ADDRESS;
+  if (!treasuryAddr) throw new HttpError(503, 'NOT_CONFIGURED', 'SOLANA_TREASURY_ADDRESS is not configured');
+
+  let userPubkey: PublicKey;
+  try {
+    userPubkey = new PublicKey(params.payerWallet);
+  } catch {
+    throw new HttpError(400, 'INVALID_REQUEST', 'Invalid wallet address');
+  }
+  if (userPubkey.equals(deskKp.publicKey)) throw new HttpError(400, 'INVALID_REQUEST', 'Wallet cannot be the swap desk');
+
+  const mintPk = new PublicKey(token.devnetMint);
+  const usdcMintPk = new PublicKey(DEVNET_USDC_MINT);
+  const treasuryPk = new PublicKey(treasuryAddr);
+  const userTokenAta = associatedTokenAddress(userPubkey, mintPk);
+  const deskTokenAta = associatedTokenAddress(deskKp.publicKey, mintPk);
+  const deskUsdcAta = associatedTokenAddress(deskKp.publicKey, usdcMintPk);
+  const treasuryUsdcAta = associatedTokenAddress(treasuryPk, usdcMintPk);
+
+  const createAtaIdempotent = (ata: PublicKey, owner: PublicKey, mint: PublicKey) =>
+    new TransactionInstruction({
+      programId: ASSOCIATED_TOKEN_PROGRAM_ID,
+      keys: [
+        { pubkey: userPubkey, isSigner: true, isWritable: true },
+        { pubkey: ata, isSigner: false, isWritable: true },
+        { pubkey: owner, isSigner: false, isWritable: false },
+        { pubkey: mint, isSigner: false, isWritable: false },
+        { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+        { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+      ],
+      data: Buffer.from([1]), // CreateIdempotent
+    });
+
+  const tx = new Transaction();
+  tx.feePayer = userPubkey;
+  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash('confirmed');
+  tx.recentBlockhash = blockhash;
+  tx.lastValidBlockHeight = lastValidBlockHeight;
+
+  // Leg 1: user token -> desk (desk's token account created if needed; user pays its rent)
+  tx.add(createAtaIdempotent(deskTokenAta, deskKp.publicKey, mintPk));
+  tx.add(
+    new TransactionInstruction({
+      programId: TOKEN_PROGRAM_ID,
+      keys: [
+        { pubkey: userTokenAta, isSigner: false, isWritable: true },
+        { pubkey: mintPk, isSigner: false, isWritable: false },
+        { pubkey: deskTokenAta, isSigner: false, isWritable: true },
+        { pubkey: userPubkey, isSigner: true, isWritable: false },
+      ],
+      data: Buffer.from([12, ...u64le(params.tokenAmount), token.decimals]), // TransferChecked
+    }),
+  );
+
+  // Leg 2: desk USDC -> treasury, exact usdcAmount
+  tx.add(createAtaIdempotent(treasuryUsdcAta, treasuryPk, usdcMintPk));
+  tx.add(
+    new TransactionInstruction({
+      programId: TOKEN_PROGRAM_ID,
+      keys: [
+        { pubkey: deskUsdcAta, isSigner: false, isWritable: true },
+        { pubkey: usdcMintPk, isSigner: false, isWritable: false },
+        { pubkey: treasuryUsdcAta, isSigner: false, isWritable: true },
+        { pubkey: deskKp.publicKey, isSigner: true, isWritable: false },
+      ],
+      data: Buffer.from([12, ...u64le(params.usdcAmountBase), 6]), // TransferChecked
+    }),
+  );
+
+  // Leg 3: memo = payment ID
+  tx.add(
+    new TransactionInstruction({
+      programId: MEMO_PROGRAM_ID,
+      keys: [{ pubkey: userPubkey, isSigner: true, isWritable: false }],
+      data: Buffer.from(params.paymentId, 'utf8'),
+    }),
+  );
+
+  tx.partialSign(deskKp);
+  return tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString('base64');
 }

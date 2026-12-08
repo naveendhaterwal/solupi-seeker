@@ -14,6 +14,8 @@ export type ExpectedTransfer = {
   deskFunded?: {
     deskAddress: string;
     solAmount: bigint; // minimum lamports payer must lose
+    /** SPL payments: the payer must send at least `amount` of `mint` to the desk. */
+    token?: { mint: string; amount: bigint };
   };
 };
 
@@ -28,6 +30,7 @@ export type VerifyFailure =
   | 'WRONG_SENDER'
   | 'SENDER_NOT_SIGNER'
   | 'SHORT_SOL'
+  | 'SHORT_TOKEN'
   | 'MISSING_MEMO';
 
 /** Net change in `mint` held by `owner`, across all their token accounts. */
@@ -54,7 +57,7 @@ function memos(tx: ParsedTransaction): string[] {
 export function verifyUsdcTransfer(
   tx: ParsedTransaction,
   exp: ExpectedTransfer,
-  deskFundedOverride?: { deskAddress: string; solAmount: bigint },
+  deskFundedOverride?: ExpectedTransfer['deskFunded'],
 ): VerifyResult {
   const fail = (code: VerifyFailure, reason: string): VerifyResult => ({ ok: false, code, reason });
 
@@ -93,6 +96,14 @@ export function verifyUsdcTransfer(
       const lamportsLost = BigInt(tx.meta.preBalances?.[payerIdx] ?? 0) - BigInt(tx.meta.postBalances?.[payerIdx] ?? 0);
       if (lamportsLost < deskFunded.solAmount) {
         return fail('SHORT_SOL', `Paying wallet lost ${lamportsLost} lamports, expected at least ${deskFunded.solAmount}`);
+      }
+    }
+    if (deskFunded.token) {
+      const { mint, amount } = deskFunded.token;
+      const sent = -ownerDelta(tx, exp.sender, mint).delta;
+      const received = ownerDelta(tx, deskFunded.deskAddress, mint).delta;
+      if (sent < amount || received < amount) {
+        return fail('SHORT_TOKEN', `Desk received ${received} of ${mint} from the payer (sent ${sent}), expected at least ${amount}`);
       }
     }
   } else if (!signer?.signer) {

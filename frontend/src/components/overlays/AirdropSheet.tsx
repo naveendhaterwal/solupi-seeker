@@ -61,7 +61,11 @@ export function AirdropSheet({ visible, address, onClose, onDone }: Props) {
     setSendError(null);
     try {
       const r = await requestAirdrop(address, sol, usdc);
-      const parts = [r.sol > 0 && `${formatTokenAmount(r.sol, 4)} SOL`, r.usdc > 0 && `${formatTokenAmount(r.usdc, 2)} USDC`].filter(Boolean);
+      const parts = [
+        r.sol > 0 && `${formatTokenAmount(r.sol, 4)} SOL`,
+        r.usdc > 0 && `${formatTokenAmount(r.usdc, 2)} USDC`,
+        (r.tokens?.length ?? 0) > 0 && `test ${r.tokens!.map((t) => t.symbol).join(', ')}`,
+      ].filter(Boolean);
       toast.show(`Airdropped ${parts.join(' + ')}`);
       onDone();
       handleClose();

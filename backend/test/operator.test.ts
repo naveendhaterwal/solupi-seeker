@@ -24,6 +24,8 @@ function makeMockPayment(overrides: Partial<Payment> = {}): Payment {
     exchangeRate: '89.4500',
     payToken: 'USDC',
     solLamports: null,
+    payMint: null,
+    payTokenAmount: null,
     solanaTxSignature: '5'.repeat(88),
     solanaStatus: 'CONFIRMED',
     upiUri: 'upi://pay?pa=chaipoint@upi&pn=Chai%20Point&am=500.00&tr=SP-TEST1234',

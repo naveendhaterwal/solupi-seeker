@@ -2,13 +2,11 @@ import type { Payment, PaymentEvent } from '../../db/schema.js';
 import { maskContact } from '../../utils/logger.js';
 import { calculateFeeInr } from '../quote/quoteService.js';
 import { transferInstructions } from '../solana/solanaService.js';
-import { getSolPayment } from '../swap/desk.js';
 import { TERMINAL } from './stateMachine.js';
 
 /** Public shape of a payment. Numbers are numbers; the contact is masked. */
 export function toPaymentDto(p: Payment, waitingForUpiSince?: string | null) {
   const inrAmount = Number(p.inrAmount);
-  const solInfo = getSolPayment(p.id);
   return {
     paymentId: p.id,
     status: p.status,
@@ -19,9 +17,11 @@ export function toPaymentDto(p: Payment, waitingForUpiSince?: string | null) {
     feeInr: calculateFeeInr(inrAmount),
     usdcAmount: Number(p.usdcAmount),
     exchangeRate: Number(p.exchangeRate),
-    payToken: p.payToken ?? (solInfo ? 'SOL' : 'USDC'),
-    solAmount: p.solLamports ?? solInfo?.solAmount,
-    txBase64: p.status === 'CREATED' ? solInfo?.txBase64 : undefined,
+    payToken: p.payToken ?? 'USDC',
+    solAmount: p.solLamports ?? undefined,
+    /** SPL payments: the devnet mint and the base units locked at creation. */
+    payMint: p.payMint ?? undefined,
+    payTokenAmount: p.payTokenAmount ?? undefined,
     solanaSignature: p.solanaTxSignature,
     solanaStatus: p.solanaStatus,
     upiUri: p.upiUri,

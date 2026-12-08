@@ -7,7 +7,8 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   onCancelPayment: () => void;
-  token?: 'USDC' | 'SOL';
+  /** Token symbol shown in the copy: USDC, SOL, or a test token like BONK. */
+  token?: string;
 };
 
 export function CancelPaymentSheet({ visible, onClose, onCancelPayment, token = 'USDC' }: Props) {
