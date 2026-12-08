@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Keypair, PublicKey, Transaction } from '@solana/web3.js';
-import { buildPayWithTokenTx, tokenAmountForUsdc, TOKEN_PROGRAM_ID, MEMO_PROGRAM_ID } from '../src/services/swap/desk.ts';
+import { buildPayWithTokenTx, deskFeePerMille, tokenAmountForUsdc, TOKEN_PROGRAM_ID, MEMO_PROGRAM_ID } from '../src/services/swap/desk.ts';
 import { TEST_TOKENS } from '../src/services/market/testTokens.ts';
 import { toMainnetMint } from '../src/services/swap/jupiter.ts';
 import type { ParsedTransaction } from '../src/services/solana/rpc.ts';
@@ -22,6 +22,14 @@ describe('tokenAmountForUsdc', () => {
     // 0.56 USDC at $0.00000193 → about 291,606 tokens → about 2.9e11 base units, inside the safe-integer range
     const units = tokenAmountForUsdc(560_000n, 0.00000193, 6);
     assert.ok(units > 291_000_000_000n && units < 292_000_000_000n);
+  });
+
+  it('charges no desk fee for SKR (Seeker perk), 0.5% for other tokens', () => {
+    const skr = TEST_TOKENS.find((t) => t.symbol === 'SKR')!;
+    assert.equal(deskFeePerMille(skr.devnetMint), 0n);
+    assert.equal(deskFeePerMille(BONK.devnetMint), 5n);
+    // 1 USDC at $0.20: 5 tokens with no fee, 5.025 with the 0.5% fee
+    assert.equal(tokenAmountForUsdc(1_000_000n, 0.2, 6, deskFeePerMille(skr.devnetMint)), 5_000_000n);
   });
 
   it('rejects a missing or zero price', () => {

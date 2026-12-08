@@ -2,6 +2,7 @@ import type { Payment, PaymentEvent } from '../../db/schema.js';
 import { maskContact } from '../../utils/logger.js';
 import { calculateFeeInr } from '../quote/quoteService.js';
 import { transferInstructions } from '../solana/solanaService.js';
+import { deskFeePerMille } from '../swap/desk.js';
 import { TERMINAL } from './stateMachine.js';
 
 /** Public shape of a payment. Numbers are numbers; the contact is masked. */
@@ -22,6 +23,8 @@ export function toPaymentDto(p: Payment, waitingForUpiSince?: string | null) {
     /** SPL payments: the devnet mint and the base units locked at creation. */
     payMint: p.payMint ?? undefined,
     payTokenAmount: p.payTokenAmount ?? undefined,
+    /** Desk swap fee for this payment, percent: 0.5, or 0 for SKR (Seeker perk). 0 for direct USDC. */
+    deskFeePct: p.payToken === 'USDC' ? 0 : p.payMint ? Number(deskFeePerMille(p.payMint)) / 10 : 0.5,
     solanaSignature: p.solanaTxSignature,
     solanaStatus: p.solanaStatus,
     upiUri: p.upiUri,

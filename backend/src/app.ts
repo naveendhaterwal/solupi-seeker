@@ -6,6 +6,7 @@ import { requestLog } from './middleware/requestLog.js';
 import { authRouter } from './routes/auth.js';
 import { configRouter } from './routes/config.js';
 import { faucetRouter } from './routes/faucet.js';
+import { seekerRouter } from './routes/seeker.js';
 import { healthRouter } from './routes/health.js';
 import { logsRouter } from './routes/logs.js';
 import { marketRouter } from './routes/market.js';
@@ -49,6 +50,7 @@ export function createApp() {
   app.use('/api/prices', pricesRouter);
   app.use('/api/swap', swapRouter);
   app.use('/api/faucet', faucetRouter);
+  app.use('/api/seeker', seekerRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
