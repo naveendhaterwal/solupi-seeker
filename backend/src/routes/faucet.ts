@@ -9,6 +9,7 @@ const AirdropBodySchema = z.object({
   wallet: z.string().regex(BASE58_REGEX, 'Invalid base58 wallet address'),
   sol: z.number().min(0).default(0),
   usdc: z.number().min(0).default(0),
+  tokens: z.boolean().default(false),
 });
 
 export const faucetRouter = Router();
@@ -22,7 +23,7 @@ faucetRouter.get('/', async (_req, res, next) => {
   }
 });
 
-/** POST /api/faucet { wallet, sol, usdc }: sends devnet SOL and/or USDC in one transaction. */
+/** POST /api/faucet { wallet, sol, usdc, tokens }: sends devnet SOL, USDC and (tokens: true) the test tokens in one transaction. */
 faucetRouter.post('/', async (req, res, next) => {
   try {
     const parsed = AirdropBodySchema.safeParse(req.body);

@@ -24,8 +24,10 @@ export const createPaymentBody = z.object({
     .pipe(z.string().regex(/^\+91[6-9]\d{9}$/, 'Must be an Indian mobile number'))
     .optional(),
   walletAddress: solanaAddress,
-  payToken: z.enum(['USDC', 'SOL']).optional().default('USDC'),
-});
+  payToken: z.enum(['USDC', 'SOL', 'SPL']).optional().default('USDC'),
+  /** Required when payToken is SPL: the devnet test-token mint to pay with. */
+  payMint: solanaAddress.optional(),
+}).refine((b) => b.payToken !== 'SPL' || Boolean(b.payMint), { message: 'payMint is required to pay with a token', path: ['payMint'] });
 
 export const paymentIdParams = z.object({
   id: z.string().regex(/^SP-[2-9A-HJ-NP-Z]{8}$/, 'Not a valid payment ID'),

@@ -4,7 +4,7 @@ import { toBaseUnits } from '../../utils/money.js';
 import { log } from '../../utils/logger.js';
 import { rpc, type SolanaRpcProvider } from './rpc.js';
 import { verifyUsdcTransfer, type ExpectedTransfer, type VerifyResult } from './verify.js';
-import { getDeskKeypair, getSolPayment, isDeskEnabled } from '../swap/desk.js';
+import { getDeskKeypair, isDeskEnabled } from '../swap/desk.js';
 
 /** What the app needs to build the USDC transfer. All values come from the server. */
 export type TransferInstructions = {
@@ -15,14 +15,14 @@ export type TransferInstructions = {
   amount: string;
   recipient: string;
   memo: string;
-  payToken?: 'USDC' | 'SOL';
+  payToken?: 'USDC' | 'SOL' | 'SPL';
   solAmount?: string;
-  txBase64?: string;
+  payMint?: string;
+  payTokenAmount?: string;
 };
 
 export function transferInstructions(p: Payment): TransferInstructions | null {
   if (!env.SOLANA_TREASURY_ADDRESS) return null;
-  const solInfo = getSolPayment(p.id);
   return {
     network: env.SOLANA_NETWORK,
     mint: env.USDC_MINT_ADDRESS,
@@ -30,16 +30,18 @@ export function transferInstructions(p: Payment): TransferInstructions | null {
     amount: toBaseUnits(p.usdcAmount, env.USDC_DECIMALS).toString(),
     recipient: env.SOLANA_TREASURY_ADDRESS,
     memo: p.id,
-    payToken: p.payToken ?? (solInfo ? 'SOL' : 'USDC'),
-    solAmount: p.solLamports ?? solInfo?.solAmount,
-    txBase64: solInfo?.txBase64,
+    payToken: p.payToken ?? 'USDC',
+    solAmount: p.solLamports ?? undefined,
+    payMint: p.payMint ?? undefined,
+    payTokenAmount: p.payTokenAmount ?? undefined,
   };
 }
 
 export function expectedTransfer(p: Payment, signature: string, sender: string): ExpectedTransfer {
   if (!env.SOLANA_TREASURY_ADDRESS) throw new Error('SOLANA_TREASURY_ADDRESS is not configured');
-  const solInfo = getSolPayment(p.id);
-  const solLamportsBig = p.solLamports ? BigInt(p.solLamports) : (solInfo?.solAmountBig ?? 0n);
+  // Everything the verifier needs is on the payment row, so any serverless instance can verify it.
+  const solLamportsBig = p.payToken === 'SOL' && p.solLamports ? BigInt(p.solLamports) : 0n;
+  const tokenLeg = p.payToken === 'SPL' && p.payMint && p.payTokenAmount ? { mint: p.payMint, amount: BigInt(p.payTokenAmount) } : undefined;
   let deskFunded: ExpectedTransfer['deskFunded'] = undefined;
   // Always allow the desk-funded shape when a desk exists; 0n means "quote no longer in memory".
   if (isDeskEnabled()) {
@@ -48,6 +50,7 @@ export function expectedTransfer(p: Payment, signature: string, sender: string):
       deskFunded = {
         deskAddress: deskKp.publicKey.toBase58(),
         solAmount: solLamportsBig,
+        token: tokenLeg,
       };
     } catch {
       // Devnet desk keypair fallback

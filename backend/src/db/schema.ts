@@ -36,7 +36,7 @@ const timestamps = {
 
 export const authProvider = pgEnum('auth_provider', ['privy', 'demo']);
 export const upiConfirmationSource = pgEnum('upi_confirmation_source', ['provider', 'demo', 'operator']);
-export const payToken = pgEnum('pay_token', ['USDC', 'SOL']);
+export const payToken = pgEnum('pay_token', ['USDC', 'SOL', 'SPL']);
 
 export const users = pgTable(
   'users',
@@ -69,6 +69,9 @@ export const payments = pgTable(
     exchangeRate: numeric('exchange_rate', { precision: 12, scale: 4 }).notNull(),
     payToken: payToken('pay_token').default('USDC').notNull(),
     solLamports: text('sol_lamports'),
+    /** SPL payments: the devnet mint paid with, and the base units locked when the payment was created. */
+    payMint: text('pay_mint'),
+    payTokenAmount: text('pay_token_amount'),
 
     solanaTxSignature: text('solana_tx_signature').unique(),
     solanaStatus: solanaStatus('solana_status').notNull().default('NOT_SUBMITTED'),

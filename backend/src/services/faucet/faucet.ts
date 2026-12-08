@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import {
   createAssociatedTokenAccountIdempotentInstruction,
+  createMintToCheckedInstruction,
   createTransferCheckedInstruction,
   getAssociatedTokenAddressSync,
 } from '@solana/spl-token';
 import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from '@solana/web3.js';
 import { env } from '../../config/env.js';
 import { HttpError } from '../../utils/errors.js';
+import { TEST_TOKENS } from '../market/testTokens.js';
 
 /**
  * Devnet airdrop for demos: sends test SOL and/or USDC from the permanent devnet
@@ -73,16 +75,19 @@ export async function sendAirdrop(params: {
   wallet: string;
   sol: number;
   usdc: number;
+  /** Also mint each devnet test token (BONK, JUP, SKR stand-ins). The faucet wallet is their mint authority. */
+  tokens?: boolean;
   connectionOverride?: Connection;
   funderOverride?: Keypair;
   now?: number;
-}): Promise<{ signature: string; sol: number; usdc: number }> {
+}): Promise<{ signature: string; sol: number; usdc: number; tokens: { symbol: string; amount: number }[] }> {
   const { wallet, connectionOverride, funderOverride } = params;
   const now = params.now ?? Date.now();
   const sol = floorTo(params.sol, 4);
   const usdc = floorTo(params.usdc, 2);
 
-  if (!(sol >= 0 && usdc >= 0) || (sol === 0 && usdc === 0)) {
+  const tokens = params.tokens ? TEST_TOKENS : [];
+  if (!(sol >= 0 && usdc >= 0) || (sol === 0 && usdc === 0 && tokens.length === 0)) {
     throw new HttpError(400, 'INVALID_AMOUNT', 'Choose some SOL or USDC to airdrop');
   }
   if (sol > FAUCET_MAX.sol || usdc > FAUCET_MAX.usdc) {
@@ -123,12 +128,19 @@ export async function sendAirdrop(params: {
     tx.add(createTransferCheckedInstruction(src, mint, dst, funder.publicKey, BigInt(Math.round(usdc * 10 ** env.USDC_DECIMALS)), env.USDC_DECIMALS));
   }
 
+  for (const t of tokens) {
+    const mint = new PublicKey(t.devnetMint);
+    const dst = getAssociatedTokenAddressSync(mint, dest);
+    tx.add(createAssociatedTokenAccountIdempotentInstruction(funder.publicKey, dst, dest, mint));
+    tx.add(createMintToCheckedInstruction(mint, dst, funder.publicKey, BigInt(t.faucetAmount) * 10n ** BigInt(t.decimals), t.decimals));
+  }
+
   // Claim the cooldown before sending, so two quick taps can't both pass the check.
   lastDropByWallet.set(dest.toBase58(), now);
   const conn = connectionOverride ?? new Connection(env.SOLANA_RPC_URL, 'confirmed');
   try {
     const signature = await sendAndConfirmTransaction(conn, tx, [funder]);
-    return { signature, sol, usdc };
+    return { signature, sol, usdc, tokens: tokens.map((t) => ({ symbol: t.symbol, amount: t.faucetAmount })) };
   } catch (err) {
     lastDropByWallet.delete(dest.toBase58());
     throw new HttpError(502, 'AIRDROP_FAILED', 'The airdrop transaction didn’t go through', err);

@@ -43,11 +43,18 @@ describe('devnet faucet', () => {
   it('sends SOL and USDC in one transaction', async () => {
     const { conn, sent } = fakeConnection({ sol: 3, usdc: 40 });
     const r = await sendAirdrop({ wallet: user, sol: 0.1, usdc: 2, connectionOverride: conn, funderOverride: funder });
-    assert.deepEqual(r, { signature: 'SIG', sol: 0.1, usdc: 2 });
+    assert.deepEqual(r, { signature: 'SIG', sol: 0.1, usdc: 2, tokens: [] });
     assert.equal(sent.length, 1);
     const ixs = sent[0]!.instructions;
     assert.ok(ixs[0]!.programId.equals(SystemProgram.programId));
     assert.equal(ixs.length, 3); // SOL transfer + create USDC account (idempotent) + USDC transfer
+  });
+
+  it('mints each devnet test token when asked, in the same transaction', async () => {
+    const { conn, sent } = fakeConnection({ sol: 3, usdc: 40 });
+    const r = await sendAirdrop({ wallet: user, sol: 0.1, usdc: 0, tokens: true, connectionOverride: conn, funderOverride: funder });
+    assert.deepEqual(r.tokens.map((t) => t.symbol), ['BONK', 'JUP', 'SKR']);
+    assert.equal(sent[0]!.instructions.length, 1 + 3 * 2); // SOL + (create account + mint) per token
   });
 
   it('rejects nothing, over-limit and negative amounts', async () => {
