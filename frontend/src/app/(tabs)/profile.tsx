@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getSgt } from '@/api/market';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import {
@@ -16,6 +17,7 @@ import {
   TextButton,
   Touchable,
   useToast,
+  StatusBadge,
 } from '@/components';
 import { NETWORK } from '@/data/mock';
 import { getApiUrl } from '@/lib/apiUrl';
@@ -41,6 +43,18 @@ export default function ProfileScreen() {
   const me = useIdentity();
   const toast = useToast();
   const address = wallet.address ?? '';
+  // Seeker owners (wallet holds a Seeker Genesis Token, checked on mainnet) get a badge. A failed check shows nothing.
+  const [hasSgt, setHasSgt] = useState(false);
+  useEffect(() => {
+    if (!address) return;
+    let live = true;
+    getSgt(address)
+      .then((r) => live && setHasSgt(r.hasSgt))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [address]);
 
   const [sheet, setSheet] = useState<null | 'about' | 'logout' | 'help' | 'server' | 'reset'>(null);
   const [server, setServer] = useState(getApiUrl);
@@ -81,6 +95,7 @@ export default function ProfileScreen() {
             <Text variant="body" color={colors.text.secondary} align="center">
               {me.demo ? 'Test wallet on this phone' : (me.email ?? 'Signed in with Google')}
             </Text>
+            {hasSgt ? <StatusBadge status="completed" label="Seeker" /> : null}
           </View>
         </View>
 

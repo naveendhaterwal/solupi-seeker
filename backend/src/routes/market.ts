@@ -6,7 +6,8 @@ import {
   getGuard,
   getInrPrice,
 } from '../services/market/coingecko.js';
-import { DEVNET_USDC_MINT, MAINNET_USDC_MINT, SOL_MINT } from '../services/swap/jupiter.js';
+import { DEVNET_USDC_MINT, MAINNET_USDC_MINT, SOL_MINT, toMainnetMint } from '../services/swap/jupiter.js';
+import { judge } from '../services/market/guardRules.js';
 import { HttpError } from '../utils/errors.js';
 import { TEST_TOKENS } from '../services/market/testTokens.js';
 
@@ -42,6 +43,8 @@ const QuoteQuerySchema = z.object({
 
 const GuardQuerySchema = z.object({
   mint: z.string().trim().min(1),
+  /** What the payment is worth in USD, for the liquidity rule. Optional: 0 skips that rule. */
+  usd: z.coerce.number().finite().min(0).optional(),
 });
 
 export function roundUpTokenAmount(inr: number, inrPerToken: number, decimals: number): number {
@@ -95,9 +98,19 @@ marketRouter.get('/guard', async (req, res, next) => {
     }
 
     assertValidMint(parsed.data.mint);
-    const guard = await getGuard(parsed.data.mint);
+    const mainnetMint = toMainnetMint(parsed.data.mint);
+    let guard: Awaited<ReturnType<typeof getGuard>> | null = null;
+    // No CoinGecko data means "unknown" (amber, doesn't block), not an error. Allow-listed tokens stay green either way.
+    try {
+      guard = await getGuard(parsed.data.mint);
+    } catch (err) {
+      if (!(err instanceof HttpError) || err.status !== 502) throw err;
+    }
+    const verdict = judge(guard, parsed.data.usd ?? 0, mainnetMint);
     res.json({
-      ...guard,
+      ...(guard ?? {}),
+      level: verdict.level,
+      reasons: verdict.reasons,
       attribution: COINGECKO_ATTRIBUTION,
     });
   } catch (err) {

@@ -593,11 +593,18 @@ const coingeckoUsd: UsdPriceFn = async (mint) => {
  * Token base units the user owes for `usdcAmountBase` plus the 0.5% desk fee, at `usdPerToken`.
  * Rounded UP, so the desk is never short by a rounding step.
  */
-export function tokenAmountForUsdc(usdcAmountBase: bigint, usdPerToken: number, decimals: number): bigint {
+/** SKR (the Seeker token) pays no desk fee: a Seeker perk. Keyed by mainnet mint. */
+export const SKR_MAINNET_MINT = 'SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3';
+/** Desk fee in parts per thousand: 5 = 0.5%, 0 for SKR. */
+export function deskFeePerMille(mint: string): bigint {
+  return findTestToken(mint)?.mainnetMint === SKR_MAINNET_MINT ? 0n : 5n;
+}
+
+export function tokenAmountForUsdc(usdcAmountBase: bigint, usdPerToken: number, decimals: number, feePerMille = 5n): bigint {
   if (!(usdPerToken > 0) || !Number.isFinite(usdPerToken)) {
     throw new HttpError(502, 'MARKET_UNAVAILABLE', 'Invalid token price');
   }
-  const totalUsdc = usdcAmountBase + (usdcAmountBase * 5n) / 1000n;
+  const totalUsdc = usdcAmountBase + (usdcAmountBase * feePerMille) / 1000n;
   const units = Math.ceil((Number(totalUsdc) / 1e6 / usdPerToken) * 10 ** decimals);
   if (!Number.isSafeInteger(units) || units <= 0) {
     throw new HttpError(400, 'INVALID_AMOUNT', 'Token amount out of range');
@@ -644,7 +651,7 @@ export async function buildPayWithTokenTx(
   }
 
   const usdPerToken = await (params.usdPriceFn ?? coingeckoUsd)(token.devnetMint);
-  const tokenAmount = tokenAmountForUsdc(usdcAmountBase, usdPerToken, token.decimals);
+  const tokenAmount = tokenAmountForUsdc(usdcAmountBase, usdPerToken, token.decimals, deskFeePerMille(token.devnetMint));
   const txBase64 = await rebuildPayWithTokenTx({
     paymentId: params.paymentId,
     payerWallet: params.payerWallet,

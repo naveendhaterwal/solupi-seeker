@@ -21,6 +21,8 @@ const schema = z.object({
 
   // RPC Fast (or any Solana JSON-RPC). The URL may embed an API key: server-only.
   SOLANA_RPC_URL: z.url().default('https://api.devnet.solana.com'),
+  /** Read-only mainnet RPC, used only to check for a Seeker Genesis Token (SGT exists on mainnet). */
+  MAINNET_RPC_URL: z.url().default('https://api.mainnet-beta.solana.com'),
   SOLANA_NETWORK: z.enum(['devnet', 'mainnet-beta']).default('devnet'),
   // Circle's devnet USDC.
   USDC_MINT_ADDRESS: z.string().regex(BASE58).default('4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU'),
