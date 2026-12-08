@@ -363,6 +363,7 @@ const styles = StyleSheet.create({
   tokenOptionSelected: {
     borderWidth: 1,
     borderColor: colors.selected.border,
+    backgroundColor: colors.selected.bg,
   },
   tokenOptionDisabled: {
     opacity: 0.6,

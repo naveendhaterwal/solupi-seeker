@@ -49,7 +49,7 @@ export const palette = {
   solana: '#9945FF',
   /** Warm Ivory: the third brand colour. ~10% of the UI: selected states only, never body text blocks. */
   ivory: '#F3EBDD',
-  ivoryTint: 'rgba(243,235,221,0.08)',
+  ivoryTint: '#282621',
 } as const;
 
 export const avatarTints = [
@@ -173,7 +173,8 @@ export const colors = {
   selected: {
     fg: '#F3EBDD',
     border: '#F3EBDD',
-    bg: 'rgba(243,235,221,0.08)',
+    /** Selected card fill: warm dark, so the ivory border and check read as the selection. */
+    bg: '#282621',
     solid: '#F3EBDD',
     onSolid: '#0A0A0A',
   },
