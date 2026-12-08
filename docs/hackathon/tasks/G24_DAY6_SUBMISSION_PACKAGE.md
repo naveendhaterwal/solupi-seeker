@@ -18,9 +18,9 @@ In this order:
 8. 2–4 screenshots.
 
 ## Part B: final APK + GitHub release
-1. Build exactly as in G22 (version `1.0.0`, `versionCode` +1).
+1. Reuse the G22 CI build. If code changed since then, re-run `gh workflow run android-release.yml` and use that artifact.
 2. Install it on the phone and run the judge path once more (screenshots in `docs/proof/G24/`).
-3. `gh release create v1.0.0 ~/Desktop/solupi-seeker-builds/solupi-seeker-v1.0.0.apk --title "SolUPI for Seeker v1.0.0" --notes-file docs/hackathon/RELEASE_NOTES.md`, with short notes and the SHA-256 of the APK.
+3. Write `docs/hackathon/RELEASE_NOTES.md`, then `gh release create v1.0.0 --title "SolUPI for Seeker v1.0.0" --notes-file docs/hackathon/RELEASE_NOTES.md` (this pushes the tag). The workflow attaches the APK and its `.sha256`; confirm with `gh release view v1.0.0`. Add a CI badge to the README.
 
 ## Part C: secret scan (history included)
 1. `brew install gitleaks` if missing, then `gitleaks git --redact -v .` from the repo root. **Any finding → STOP and report.** Don't rewrite history yourself; Claude decides.
