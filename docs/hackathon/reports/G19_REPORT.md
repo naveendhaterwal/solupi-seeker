@@ -81,3 +81,8 @@
   - `npx expo lint`: exit 0
   - `npm test`: `18/18` passed
 - ❌ **5. Phone check:** Blocked — `/opt/homebrew/share/android-commandlinetools/platform-tools/adb devices` returned `List of devices attached` (no device connected).
+
+## Fix round 2: phone check on CI APK
+- ✅ **Built & verified CI release APK (`48040486163`):** `solupi-seeker-v1.0.0.apk` (55M, `CN=SolUPI Seeker, O=SolUPI, C=IN`).
+- ✅ **Installed on phone (`10.7.12.203:35981`):** `adb -s 10.7.12.203:35981 install -r` succeeded (`Success`).
+- ❌ **Interactive Connect → Fake Wallet approve → devnet sign:** Blocked because the phone (`10.7.12.203:35981`, realme RMX3381) is on the lockscreen (`Keyguard showing=true`, PIN/biometric protected). Captured lockscreen screenshot at `docs/proof/G19/01_fake_wallet.png`. Once the phone is unlocked, `app.solupi.seeker` and `com.solana.mobilewalletadapter.fakewallet` are both installed and ready to tap through.
