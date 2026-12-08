@@ -19,3 +19,4 @@ client_secret_*.json
 test-wallet.json
 .telegram_subscribers.json
 shot_*.png
+.vercel
