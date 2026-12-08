@@ -181,6 +181,53 @@ describe('market Coingecko proxy', () => {
       assert.equal(fetchCalled, false);
     });
   });
+
+  it('normalises mintAuthority, freezeAuthority, and isHoneypot to boolean | null', async () => {
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = input.toString();
+      if (url.endsWith('/info')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              attributes: {
+                gt_score: 79.2,
+                mint_authority: 'yes',
+                freeze_authority: 'no',
+                is_honeypot: 'unknown',
+                holders: { distribution_percentage: { top_10: '41.14' } },
+              },
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          data: {
+            attributes: {
+              total_reserve_in_usd: '295867893.87',
+              volume_usd: { h24: '598559890.00' },
+            },
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }) as typeof fetch;
+
+    await withServer(async (baseUrl) => {
+      const res = await originalFetch(`${baseUrl}/api/market/guard?mint=${DEVNET_USDC_MINT}`);
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as Record<string, unknown>;
+      assert.equal(body.mintAuthority, true);
+      assert.equal(body.freezeAuthority, false);
+      assert.equal(body.isHoneypot, null);
+      assert.equal(body.gtScore, 79.2);
+      assert.equal(body.top10HolderPct, 41.14);
+      assert.equal(body.liquidityUsd, 295867893.87);
+      assert.equal(body.volume24hUsd, 598559890);
+      assert.equal(body.attribution, 'Price data by CoinGecko');
+    });
+  });
 });
 
 function MAINNET_USDC_ID_REGEX(): string {

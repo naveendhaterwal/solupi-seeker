@@ -19,8 +19,8 @@ export type InrPriceResult = {
 
 export type TokenGuardResult = {
   gtScore: number | null;
-  mintAuthority: string | null;
-  freezeAuthority: string | null;
+  mintAuthority: boolean | null;
+  freezeAuthority: boolean | null;
   isHoneypot: boolean | null;
   top10HolderPct: number | null;
   liquidityUsd: number | null;
@@ -91,8 +91,8 @@ const OnchainTokenInfoSchema = z.object({
       attributes: z
         .object({
           gt_score: numericField,
-          mint_authority: z.string().nullable().optional(),
-          freeze_authority: z.string().nullable().optional(),
+          mint_authority: booleanField,
+          freeze_authority: booleanField,
           is_honeypot: booleanField,
           holders: z
             .object({
