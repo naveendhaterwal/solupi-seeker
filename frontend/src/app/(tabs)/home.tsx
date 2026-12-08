@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheet, HelpSheet, Icon, NumericKeypad, RateInfoSheet, applyBackspace, applyKey, Screen, Text, Touchable } from '@/components';
+import { BottomSheet, Button, HelpSheet, Icon, NumericKeypad, RateInfoSheet, applyBackspace, applyKey, Screen, Text, Touchable } from '@/components';
 import { floorTokenAmount, formatCryptoEquivalent, formatNumber } from '@/lib/format';
 import { useAppState, useIdentity } from '@/state/AppState';
 import { useTokens } from '@/wallet';
@@ -168,21 +168,14 @@ export default function HomeScreen() {
           </Text>
         </Touchable>
 
-        <Touchable
-          onPress={isZero ? undefined : handlePayPress}
+        <Button
+          label="Pay"
+          commit
+          onPress={handlePayPress}
           disabled={isZero}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: isZero }}
-          accessibilityLabel={`Pay ${isZero ? '' : `₹${formattedAmount}`}`}
-          style={[styles.payPill, isZero ? styles.payPillDisabled : styles.payPillActive]}
-        >
-          <Text
-            variant="button"
-            color={isZero ? colors.disabledLabel : colors.action.onPrimary}
-          >
-            Pay
-          </Text>
-        </Touchable>
+          accessibilityLabel={isZero ? 'Pay' : `Pay ₹${formattedAmount}`}
+          style={styles.payPill}
+        />
       </View>
 
       {/* Pay with sheet */}
@@ -335,19 +328,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  payPill: {
-    flex: 1,
-    height: layout.buttonHeight,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  payPillActive: {
-    backgroundColor: colors.action.primary,
-  },
-  payPillDisabled: {
-    backgroundColor: colors.disabled,
-  },
+  payPill: { flex: 1 },
   sheetContent: {
     paddingVertical: space.md,
     gap: space.md,

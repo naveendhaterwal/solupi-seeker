@@ -5,12 +5,12 @@ import { colors, motion } from '@/theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-type Feedback = 'scale' | 'highlight' | 'opacity' | 'none';
+type Feedback = 'scale' | 'plunk' | 'highlight' | 'opacity' | 'none';
 
 type Props = Omit<PressableProps, 'style' | 'children'> & {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
-  /** scale: buttons and tiles · highlight: list rows · opacity: text and icons */
+  /** scale: buttons and tiles · plunk: commit buttons (face sinks onto its edge) · highlight: list rows · opacity: text and icons */
   feedback?: Feedback;
   accessibilityLabel?: string;
 };
@@ -38,11 +38,13 @@ export function Touchable({ children, style, feedback = 'scale', disabled, hitSl
   const fx =
     feedback === 'scale'
       ? { transform: [{ scale: pressed ? motion.scale.press : 1 }], transitionProperty: 'transform' as const }
-      : feedback === 'opacity'
-        ? { opacity: pressed ? 0.55 : 1, transitionProperty: 'opacity' as const }
-        : feedback === 'highlight'
-          ? { backgroundColor: pressed ? colors.raised : 'transparent', transitionProperty: 'backgroundColor' as const }
-          : null;
+      : feedback === 'plunk'
+        ? { transform: [{ translateY: pressed ? motion.distance.plunk : 0 }], transitionProperty: 'transform' as const }
+        : feedback === 'opacity'
+          ? { opacity: pressed ? 0.55 : 1, transitionProperty: 'opacity' as const }
+          : feedback === 'highlight'
+            ? { backgroundColor: pressed ? colors.raised : 'transparent', transitionProperty: 'backgroundColor' as const }
+            : null;
 
   return (
     <AnimatedPressable
@@ -58,7 +60,8 @@ export function Touchable({ children, style, feedback = 'scale', disabled, hitSl
         fx,
         fx && {
           transitionDuration: pressed ? motion.duration.quick : motion.duration.fast,
-          transitionTimingFunction: pressed ? motion.css.smoothOut : motion.css.bounce,
+          // A plunk rises back with no overshoot: a pressed key doesn't bounce.
+          transitionTimingFunction: pressed || feedback === 'plunk' ? motion.css.smoothOut : motion.css.bounce,
         },
       ]}
     >

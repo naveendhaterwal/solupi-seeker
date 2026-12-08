@@ -82,6 +82,7 @@ export function WalletApprovalSheet({
       <View style={styles.actions}>
         <Button
           label={error && !blocker ? 'Try again' : 'Approve'}
+          commit
           onPress={onApprove}
           loading={busy || checking}
           disabled={busy || checking || !!blocker}

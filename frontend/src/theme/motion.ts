@@ -47,6 +47,8 @@ export const css = {
 
 export const distance = {
   micro: 4,
+  /** How far a commit button's face sinks onto its edge when pressed (CRED-style plunk). */
+  plunk: 4,
   small: 6,
   base: 8,
   medium: 12,

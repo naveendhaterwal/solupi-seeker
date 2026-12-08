@@ -1,6 +1,5 @@
 import { StyleSheet, View } from 'react-native';
 import { colors, iconSize, layout, radius, space, type } from '@/theme';
-import { Swap } from '../motion/Swap';
 import { Icon } from '../primitives/Icon';
 import { Text } from '../primitives/Text';
 import { Touchable } from '../primitives/Touchable';
@@ -33,15 +32,9 @@ export function AmountInput({ value, onBackspace, onPress, label, align = 'left'
         {label ? <Text variant="caption" tone="secondary">{label}</Text> : null}
         <View style={styles.figure}>
           <Text variant="amountXL" tone={empty ? 'secondary' : 'primary'} style={styles.rupee}>₹</Text>
-          {/* Number pop-in: each glyph is keyed by position + character, so only
-              the digits that change re-enter (transitions.dev #02). */}
-          <View style={styles.digits}>
-            {shown.split('').map((ch, i) => (
-              <Swap key={`${i}-${ch}`} swapKey={ch} kind="digit" appear={!empty}>
-                <Text variant="amountXL" tone={empty ? 'secondary' : 'primary'}>{ch}</Text>
-              </Swap>
-            ))}
-          </View>
+          {/* Typed digits change instantly, like Slice's keypad (measured 2026-12-09):
+              motion on every keystroke slows reading the amount. */}
+          <Text variant="amountXL" tone={empty ? 'secondary' : 'primary'}>{shown}</Text>
         </View>
       </Touchable>
       {!empty && (
@@ -68,7 +61,6 @@ const styles = StyleSheet.create({
   main: { flex: 1, gap: space.xxs },
   center: { alignItems: 'center' },
   figure: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
-  digits: { flexDirection: 'row', alignItems: 'baseline' },
   rupee: { fontSize: type.amountXL.fontSize * 0.9 },
   back: { width: layout.touch, height: layout.touch, alignItems: 'center', justifyContent: 'center' },
 });

@@ -180,6 +180,7 @@ export default function ScanScreen() {
 
           <Button
             label={merchant.amount !== undefined ? `Pay ${formatINR(merchant.amount)}` : 'Continue'}
+            commit
             onPress={() => pay(merchant)}
           />
           <Button

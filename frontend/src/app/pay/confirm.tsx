@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { cancelPayment, createPayment, type Payment } from '@/api/payments';
 import { getGuard, getSgt, type GuardResult } from '@/api/market';
 import { DEVNET_USDC_MINT, SOL_MINT } from '@/wallet/tokens';
-import { Avatar, BottomSheet, Icon, Screen, SpendGuardRow, Text, Touchable } from '@/components';
+import { Avatar, BottomSheet, Button, Icon, Screen, SpendGuardRow, Text, Touchable } from '@/components';
 import { Swap } from '@/components/motion/Swap';
 import { formatDate } from '@/lib/dates';
 import { calculateFeeInr, floorTokenAmount, formatINR, inrToUsdc, formatTokenAmount, tokenDisplayDigits } from '@/lib/format';
@@ -271,10 +271,12 @@ export default function ConfirmScreen() {
       padded={false}
       footer={
         <View style={styles.actionSection}>
-          <Touchable
+          <Button
+            label={blocked || notEnough ? 'Pick another token' : loading ? 'Preparing quote...' : quoteExpired ? 'Refresh price' : `Pay ${totalTokenAmount} ${symbol}`}
+            commit
             onPress={handlePay}
+            // "Pick another token" is an action, so it keeps the primary look; only a loading quote looks disabled.
             disabled={loading}
-            accessibilityRole="button"
             accessibilityLabel={
               blocked
                 ? `Spend Guard blocked ${symbol}. Pick another token`
@@ -282,13 +284,7 @@ export default function ConfirmScreen() {
                   ? `Not enough ${symbol}. Pick another token`
                   : quoteExpired ? 'Price expired. Refresh price' : `Pay ${totalTokenAmount} ${symbol}`
             }
-            // "Pick another token" is an action, so it keeps the primary look; only a loading quote looks disabled.
-            style={[styles.payButton, loading && styles.payButtonDisabled]}
-          >
-            <Text variant="button" color={colors.action.onPrimary} style={styles.payButtonText}>
-              {blocked || notEnough ? 'Pick another token' : loading ? 'Preparing quote...' : quoteExpired ? 'Refresh price' : `Pay ${totalTokenAmount} ${symbol}`}
-            </Text>
-          </Touchable>
+          />
 
           {notEnough ? (
             <Text variant="captionMedium" color={colors.status.warning.fg} align="center" accessibilityLiveRegion="polite">
@@ -438,7 +434,7 @@ export default function ConfirmScreen() {
           <Text variant="body" color={colors.text.secondary}>
             You pay
           </Text>
-          <Swap swapKey={`${token}:${totalTokenAmount}`} kind="digit">
+          <Swap swapKey={`${token}:${totalTokenAmount}`} kind="text">
             <Text variant="bodyMedium" color={colors.text.primary}>
               {`${totalTokenAmount} ${symbol}`}
             </Text>
@@ -715,19 +711,6 @@ const styles = StyleSheet.create({
   actionSection: {
     gap: space.sm,
     width: '100%',
-  },
-  payButton: {
-    backgroundColor: colors.action.primary,
-    height: layout.buttonHeight,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  payButtonDisabled: {
-    backgroundColor: colors.disabled,
-  },
-  payButtonText: {
-    fontFamily: fonts.semibold,
   },
   footnote: {
     paddingHorizontal: space.md,

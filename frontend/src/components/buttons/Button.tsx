@@ -1,5 +1,6 @@
+import * as Haptics from 'expo-haptics';
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, layout, palette, radius, space, type IconName } from '@/theme';
+import { colors, layout, motion, palette, radius, space, type IconName } from '@/theme';
 import { Icon } from '../primitives/Icon';
 import { Text } from '../primitives/Text';
 import { Touchable } from '../primitives/Touchable';
@@ -17,6 +18,13 @@ type Props = {
   size?: 'lg' | 'md';
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
+  /**
+   * The press that moves money (Pay, Approve). Primary only, at most one per screen.
+   * The face sits on a darker edge and sinks onto it when pressed (CRED-style plunk),
+   * with a Medium haptic on press-in. Disabled or loading, the face fills the full height with no edge.
+   * Either way the outer box equals a normal button's, so it lines up with its neighbours.
+   */
+  commit?: boolean;
 };
 
 const look: Record<Kind, { bg: string; fg: string; borderColor?: string }> = {
@@ -27,12 +35,50 @@ const look: Record<Kind, { bg: string; fg: string; borderColor?: string }> = {
 };
 
 /** One button, four kinds. Pill-shaped per Phase 2 design spec. */
-export function Button({ label, onPress, kind = 'primary', icon, trailingIcon, disabled, loading, size = 'lg', style, accessibilityLabel }: Props) {
+export function Button({ label, onPress, kind = 'primary', icon, trailingIcon, disabled, loading, size = 'lg', style, accessibilityLabel, commit }: Props) {
   const inactive = disabled || loading;
   const { bg, fg, borderColor } =
     disabled && kind === 'primary'
       ? { bg: colors.action.primaryDisabled, fg: colors.action.onPrimaryDisabled, borderColor: undefined }
       : look[kind];
+
+  const height = size === 'lg' ? layout.buttonHeight : layout.buttonHeightSm;
+  const content = loading ? (
+    <ActivityIndicator color={fg} />
+  ) : (
+    <View style={styles.row}>
+      {icon && <Icon name={icon} color={fg} />}
+      <Text variant="button" color={fg} numberOfLines={1}>
+        {label}
+      </Text>
+      {trailingIcon && <Icon name={trailingIcon} color={fg} />}
+    </View>
+  );
+
+  if (commit && kind === 'primary') {
+    const depth = motion.distance.plunk;
+    return (
+      // Same outer height as a normal button, so swapping one in moves nothing on the screen.
+      <View style={[{ height }, style]}>
+        {!inactive && <View style={[styles.edge, { top: depth }]} />}
+        <Touchable
+          feedback="plunk"
+          onPress={onPress}
+          onPressIn={() => {
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+          }}
+          disabled={inactive}
+          // The edge strip below the face is still part of the button.
+          hitSlop={{ top: space.xs, left: space.xs, right: space.xs, bottom: depth + space.xs }}
+          accessibilityLabel={accessibilityLabel ?? label}
+          accessibilityState={{ disabled: !!inactive, busy: !!loading }}
+          style={[styles.base, { backgroundColor: bg, height: inactive ? height : height - depth }]}
+        >
+          {content}
+        </Touchable>
+      </View>
+    );
+  }
 
   return (
     <Touchable
@@ -46,22 +92,12 @@ export function Button({ label, onPress, kind = 'primary', icon, trailingIcon, d
           backgroundColor: bg,
           borderWidth: borderColor ? 1 : 0,
           borderColor: borderColor ?? 'transparent',
-          height: size === 'lg' ? layout.buttonHeight : layout.buttonHeightSm,
+          height,
         },
         style,
       ]}
     >
-      {loading ? (
-        <ActivityIndicator color={fg} />
-      ) : (
-        <View style={styles.row}>
-          {icon && <Icon name={icon} color={fg} />}
-          <Text variant="button" color={fg} numberOfLines={1}>
-            {label}
-          </Text>
-          {trailingIcon && <Icon name={trailingIcon} color={fg} />}
-        </View>
-      )}
+      {content}
     </Touchable>
   );
 }
@@ -77,4 +113,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  edge: { position: 'absolute', left: 0, right: 0, bottom: 0, borderRadius: radius.pill, backgroundColor: colors.action.primaryPressed },
 });
