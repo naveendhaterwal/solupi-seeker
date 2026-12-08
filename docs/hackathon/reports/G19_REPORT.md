@@ -64,3 +64,20 @@
 ## Questions for Claude
 1. In `frontend/src/api/client.ts` and `frontend/src/lib/remoteLogger.ts`, callers append `/api` to `getApiUrl()` (e.g. `${getApiUrl()}/api${path}`), and `normalizeServerUrl` in `apiUrl.ts` strips a trailing `/api`. Part D's note says "set the default API base in `frontend/src/lib/apiUrl.ts` to `https://solupi-seeker-api.vercel.app/api`" — should `API_URL` in `frontend/src/config.ts` / `frontend/.env` remain the origin `https://solupi-seeker-api.vercel.app` (without `/api`) so callers don't hit `/api/api/...`?
 2. `expo-web3js-wallet` uses `@wallet-ui/react-native-web3js` (`^4.4.1`) as a thin wrapper around `@solana-mobile/mobile-wallet-adapter-protocol-web3js` (`^3.0.2`). We copied the template's `@wallet-ui` files into `src/wallet/template/` as reference and implemented `mwa.native.tsx` directly with `@solana-mobile/mobile-wallet-adapter-protocol-web3js` (`transact`) as Part B specified. Confirm this satisfies the template-wiring check.
+
+## Fix round 1
+- ✅ **1. Hosted API default (`fafa2ab`):** Updated `frontend/src/config.ts` so `API_URL` defaults to `https://solupi-seeker-api.vercel.app` when `EXPO_PUBLIC_API_URL` is unset; localhost/LAN URLs are only used when `__DEV__` and `EXPO_PUBLIC_USE_LOCAL_API=true`. Updated `frontend/.env.example`.
+- ✅ **2. Invalid mint validation (`a33df0d`):** Added base58 + `PublicKey` validation on `/api/market/quote` and `/api/market/guard` in `backend/src/routes/market.ts` returning `400 INVALID_MINT` before touching CoinGecko, plus 2 unit tests in `backend/test/market.test.ts`.
+- ✅ **3. Guard booleans (`aba9196`) + Vercel redeploy:** Normalised `mintAuthority`, `freezeAuthority`, and `isHoneypot` to `boolean | null` in `backend/src/services/market/coingecko.ts`, added unit test in `backend/test/market.test.ts`, and redeployed `backend/` to `https://solupi-seeker-api.vercel.app`.
+  - Backend checks (`cd backend && npm run typecheck && npm test`): `tsc --noEmit` exit 0; **92/92** tests pass (24 suites).
+  - Live `/api/market/guard` for USDC:
+    ```json
+    {"gtScore":79.22077922077922,"mintAuthority":true,"freezeAuthority":true,"isHoneypot":null,"top10HolderPct":41.1415,"liquidityUsd":296120546.85935915,"volume24hUsd":599400266.663524,"attribution":"Price data by CoinGecko"}
+    ```
+  - Live `/api/market/quote?mint=not-a-mint&inr=100`: `HTTP 400`, `{"error":{"code":"INVALID_MINT","message":"Invalid Solana mint address"}}`.
+- ✅ **4. Expo SDK 57 alignment (`8f1a808`):** Ran `cd frontend && npx expo install --fix`.
+  - `npx -y expo-doctor`: `21/21 checks passed. No issues detected!`
+  - `npx tsc --noEmit`: exit 0
+  - `npx expo lint`: exit 0
+  - `npm test`: `18/18` passed
+- ❌ **5. Phone check:** Blocked — `/opt/homebrew/share/android-commandlinetools/platform-tools/adb devices` returned `List of devices attached` (no device connected).
