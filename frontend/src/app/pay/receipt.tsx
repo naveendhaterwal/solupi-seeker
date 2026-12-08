@@ -1,0 +1,83 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Redirect } from 'expo-router';
+import { AppHeader, Button, ProofViewerModal, ReceiptCard, Screen } from '@/components';
+import { getPaymentProofUrl } from '@/api/payments';
+import { NETWORK } from '@/data/mock';
+import { formatDate, formatTime } from '@/lib/dates';
+import { calculateFeeInr, shortAddress } from '@/lib/format';
+import { shareReceipt } from '@/lib/receipt';
+import { partyFor } from '@/lib/history';
+import { useAppState } from '@/state/AppState';
+import { space } from '@/theme';
+
+/** Printable receipt for the payment that just completed (screen 15). */
+export default function ReceiptScreen() {
+  const { lastTxId, findTx, rate } = useAppState();
+  const [proofOpen, setProofOpen] = useState(false);
+  const tx = lastTxId ? findTx(lastTxId) : undefined;
+  if (!tx) return <Redirect href="/home" />;
+  const party = partyFor(tx);
+
+  const share = () => shareReceipt(tx);
+
+  const feeInr = tx.feeInr ?? calculateFeeInr(tx.amountInr);
+  const isOperator = tx.upiConfirmationSource === 'operator';
+  const isDemo = tx.upiConfirmationSource === 'demo' || tx.demoUpi;
+  const upiRefDisplay = tx.upiRef
+    ? isDemo
+      ? `${tx.upiRef} (simulated)`
+      : tx.upiRef
+    : isDemo
+      ? 'Simulated (DEMO)'
+      : '—';
+  const confirmationSource = isDemo ? 'Simulated (DEMO)' : 'Confirmed by operator';
+
+  return (
+    <Screen
+      header={<AppHeader title="Receipt" />}
+      footer={<Button label="Share receipt" onPress={share} />}
+    >
+      <View style={styles.body}>
+        <ReceiptCard
+          merchant={party}
+          inr={tx.amountInr}
+          usdc={tx.usdc}
+          date={formatDate(tx.at)}
+          time={formatTime(tx.at)}
+          proofUrl={isOperator && tx.upiProofAvailable ? getPaymentProofUrl(tx.id) : undefined}
+          onProofPress={() => setProofOpen(true)}
+          lines={[
+            { label: 'Date', value: `${formatDate(tx.at)}, ${formatTime(tx.at)}` },
+            { label: 'Rate', value: `1 USDC = ₹${(tx.rate ?? rate).toFixed(2)}` },
+            { label: 'SolUPI fee (0.5%)', value: `₹${feeInr.toFixed(2)}` },
+            { label: 'Network', value: `Solana (${NETWORK})` },
+            {
+              label: isOperator ? 'UPI reference (UTR)' : 'UPI reference',
+              value: upiRefDisplay,
+              copyable: !!tx.upiRef,
+              copyValue: tx.upiRef,
+              accessibilityLabel: isOperator && tx.upiRef ? `UTR ${tx.upiRef}, double tap to copy` : undefined,
+            },
+            { label: 'Solana transaction', value: shortAddress(tx.signature), copyable: true, copyValue: tx.signature },
+            { label: 'Confirmed by', value: confirmationSource },
+          ]}
+        />
+      </View>
+      {isOperator && tx.upiProofAvailable && (
+        <ProofViewerModal
+          visible={proofOpen}
+          imageUrl={getPaymentProofUrl(tx.id)}
+          onClose={() => setProofOpen(false)}
+        />
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: {
+    gap: space.md,
+    paddingTop: space.xs,
+  },
+});

@@ -1,0 +1,70 @@
+{
+  "expo": {
+    "name": "SolUPI",
+    "slug": "solupi",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.solupi"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#080808",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "app.solupi"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#080808",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 96
+        }
+      ],
+      "expo-image",
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "SolUPI uses the camera to scan UPI QR codes.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SolUPI reads the photo you pick to find a UPI QR code.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "scheme": "solupi",
+    "experiments": {
+      "typedRoutes": true
+    },
+    "backgroundColor": "#080808",
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "b4068bc3-828a-415e-afb2-78555139ad49"
+      }
+    },
+    "owner": "naveenji"
+  }
+}
