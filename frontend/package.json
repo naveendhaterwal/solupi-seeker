@@ -5,6 +5,8 @@
   "dependencies": {
     "@expo-google-fonts/sora": "^0.4.2",
     "@expo-google-fonts/urbanist": "^0.4.2",
+    "@solana-mobile/mobile-wallet-adapter-protocol": "^3.0.2",
+    "@solana-mobile/mobile-wallet-adapter-protocol-web3js": "^3.0.2",
     "@solana/web3.js": "^1.99.0",
     "buffer": "^6.0.3",
     "eslint-config-expo": "~57.0.2",

@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.solupi"
+      "package": "app.solupi.seeker"
     },
     "web": {
       "favicon": "./assets/favicon.png",
