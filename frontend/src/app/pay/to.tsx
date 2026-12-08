@@ -478,11 +478,12 @@ const styles = StyleSheet.create({
   quickDiscScan: {
     backgroundColor: colors.action.primary,
   },
+  // One accent: Scan is the primary way to pay, so it alone is orange; the other two are neutral.
   quickDiscUpi: {
-    backgroundColor: colors.quickBlue,
+    backgroundColor: colors.raised,
   },
   quickDiscUpload: {
-    backgroundColor: colors.quickGreen,
+    backgroundColor: colors.raised,
   },
   recentSection: {
     marginTop: space.xl,

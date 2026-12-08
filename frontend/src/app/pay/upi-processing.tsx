@@ -6,7 +6,7 @@ import { Avatar, Button, ExplorerLink, ProgressTimeline, Screen, Text, TextButto
 import { demoConfirmUpi } from '@/api/payments';
 import { resolvePartyVisual } from '@/lib/brands';
 import { explorerTxUrl } from '@/lib/explorer';
-import { formatINR, formatSolLamports, formatTokenAmount } from '@/lib/format';
+import { formatINR, formatSolLamports, formatTokenDisplay } from '@/lib/format';
 import { useBlockBack } from '@/lib/useBlockBack';
 import { usePaymentStatus } from '@/lib/usePaymentStatus';
 import { useAppState } from '@/state/AppState';
@@ -76,7 +76,7 @@ export default function UpiProcessingScreen() {
   const steps: TimelineStep[] = [
     splToken && payment.payTokenAmount
       ? {
-          title: `Paid ${formatTokenAmount(Number(payment.payTokenAmount) / 10 ** splToken.decimals, splToken.decimals)} test ${splToken.symbol}`,
+          title: `Paid ${formatTokenDisplay(Number(payment.payTokenAmount) / 10 ** splToken.decimals)} test ${splToken.symbol}`,
           detail: `Swapped to ${usdc} on Solana`,
           state: 'done',
         }

@@ -14,7 +14,7 @@ import { useAppState } from '@/state/AppState';
 import { colors, space } from '@/theme';
 import { buildUsdcTransfer, connection, MIN_SOL_FOR_FEES } from '@/wallet';
 import { logger } from '@/lib/remoteLogger';
-import { formatTokenAmount } from '@/lib/format';
+import { formatINR, formatTokenDisplay } from '@/lib/format';
 import { findTestToken } from '@/wallet/testTokens';
 
 /** Stop polling here: the UPI leg has its own screen, and these need the user. */
@@ -152,7 +152,7 @@ export default function ProcessingScreen() {
   const isDeskPayment = isSolPayment || Boolean(splToken);
   const paySymbol = splToken ? splToken.symbol : isSolPayment ? 'SOL' : 'USDC';
   const splAmount =
-    splToken && payment.payTokenAmount ? formatTokenAmount(Number(payment.payTokenAmount) / 10 ** splToken.decimals, splToken.decimals) : '';
+    splToken && payment.payTokenAmount ? formatTokenDisplay(Number(payment.payTokenAmount) / 10 ** splToken.decimals) : '';
   const solNeeded = isSolPayment && (payment.solAmount || payment.transfer?.solAmount)
     ? Number(payment.solAmount || payment.transfer?.solAmount) / 1e9 + 0.00001
     : MIN_SOL_FOR_FEES;
@@ -201,7 +201,7 @@ export default function ProcessingScreen() {
           <PayingDots size={160} />
         )}
         <Text variant="serifTitle" align="center" accessibilityRole="header">
-          {failed ? 'Payment not completed' : `Paying ₹${payment.inrAmount.toLocaleString('en-IN')}`}
+          {failed ? 'Payment not completed' : `Paying ${formatINR(payment.inrAmount)}`}
         </Text>
         <Text variant={failed ? 'body' : 'bodySemibold'} align="center">
           {failed ? (walletError ?? headlineFor(payment, phase)) : `To ${payment.merchantName}`}

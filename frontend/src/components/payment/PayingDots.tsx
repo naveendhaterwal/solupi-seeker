@@ -24,14 +24,15 @@ type DotDef = {
   color: string;
 };
 
+// One accent plus one neutral: the dots say "working", not "festival". Orange marks the larger dots only.
 const DOTS: DotDef[] = [
-  { angleDeg: 30, radius: 46, size: 16, color: colors.quickBlue },
-  { angleDeg: 80, radius: 48, size: 10, color: colors.quickGreen },
+  { angleDeg: 30, radius: 46, size: 16, color: colors.text.secondary },
+  { angleDeg: 80, radius: 48, size: 10, color: colors.text.secondary },
   { angleDeg: 120, radius: 44, size: 12, color: colors.action.primary },
-  { angleDeg: 160, radius: 18, size: 7, color: colors.solana },
-  { angleDeg: 215, radius: 44, size: 14, color: colors.quickBlue },
-  { angleDeg: 250, radius: 20, size: 6, color: colors.quickGreen },
-  { angleDeg: 290, radius: 42, size: 12, color: colors.solana },
+  { angleDeg: 160, radius: 18, size: 7, color: colors.text.secondary },
+  { angleDeg: 215, radius: 44, size: 14, color: colors.text.secondary },
+  { angleDeg: 250, radius: 20, size: 6, color: colors.text.secondary },
+  { angleDeg: 290, radius: 42, size: 12, color: colors.text.secondary },
   { angleDeg: 345, radius: 48, size: 14, color: colors.action.primary },
   { angleDeg: 40, radius: 16, size: 6, color: colors.action.primary },
 ];

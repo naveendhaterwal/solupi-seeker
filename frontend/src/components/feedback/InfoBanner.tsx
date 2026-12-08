@@ -16,7 +16,7 @@ type Props = {
 export function InfoBanner({ title, body, icon = 'shieldCheck', onPress, tone = 'success' }: Props) {
   const content = (
     <>
-      <Icon name={icon} size={tone === 'success' ? iconSize.xl : iconSize.md} color={colors.status.success.fg} strokeWidth={tone === 'success' ? 2 : undefined} />
+      <Icon name={icon} size={tone === 'success' ? iconSize.xl : iconSize.md} color={tone === 'success' ? colors.status.success.fg : colors.text.secondary} strokeWidth={tone === 'success' ? 2 : undefined} />
       <View style={styles.text}>
         <Text variant={tone === 'success' ? 'bodyMedium' : 'caption'}>{title}</Text>
         {body ? <Text variant="caption" tone="secondary">{body}</Text> : null}
@@ -41,6 +41,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     backgroundColor: colors.status.success.bg,
   },
-  info: { alignItems: 'flex-start', gap: space.sm },
+  // Info is a plain note, not good news: neutral raised surface, no green.
+  info: { alignItems: 'flex-start', gap: space.sm, backgroundColor: colors.raised },
   text: { flex: 1, gap: 2 },
 });

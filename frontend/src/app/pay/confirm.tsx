@@ -8,7 +8,7 @@ import { DEVNET_USDC_MINT, SOL_MINT } from '@/wallet/tokens';
 import { Avatar, BottomSheet, Icon, Screen, SpendGuardRow, Text, Touchable } from '@/components';
 import { Swap } from '@/components/motion/Swap';
 import { formatDate } from '@/lib/dates';
-import { calculateFeeInr, floorTokenAmount, formatINR, inrToUsdc, formatTokenAmount } from '@/lib/format';
+import { calculateFeeInr, floorTokenAmount, formatINR, inrToUsdc, formatTokenAmount, tokenDisplayDigits } from '@/lib/format';
 import { resolvePartyVisual } from '@/lib/brands';
 import { logger } from '@/lib/remoteLogger';
 import { useAppState } from '@/state/AppState';
@@ -23,7 +23,7 @@ const PRICE_LOCK_MS = 120_000;
 const payKind = (token: string): 'USDC' | 'SOL' | 'SPL' => (token === 'USDC' || token === 'SOL' ? token : 'SPL');
 const matchesToken = (p: Payment, token: string) =>
   (p.payToken ?? 'USDC') === payKind(token) && (payKind(token) !== 'SPL' || p.payMint === token);
-const tokenDigits = (amount: number) => (amount >= 1000 ? 2 : amount >= 1 ? 4 : 6);
+const tokenDigits = tokenDisplayDigits;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 export default function ConfirmScreen() {
@@ -282,7 +282,8 @@ export default function ConfirmScreen() {
                   ? `Not enough ${symbol}. Pick another token`
                   : quoteExpired ? 'Price expired. Refresh price' : `Pay ${totalTokenAmount} ${symbol}`
             }
-            style={[styles.payButton, (loading || blocked || notEnough) && styles.payButtonDisabled]}
+            // "Pick another token" is an action, so it keeps the primary look; only a loading quote looks disabled.
+            style={[styles.payButton, loading && styles.payButtonDisabled]}
           >
             <Text variant="button" color={colors.action.onPrimary} style={styles.payButtonText}>
               {blocked || notEnough ? 'Pick another token' : loading ? 'Preparing quote...' : quoteExpired ? 'Refresh price' : `Pay ${totalTokenAmount} ${symbol}`}
@@ -400,13 +401,6 @@ export default function ConfirmScreen() {
         </Touchable>
       </View>
 
-      {/* Selected Payee Band */}
-      <View style={styles.selectedPayeeBand}>
-        <Text variant="captionMedium" color={colors.text.secondary} style={styles.bandLabel}>
-          Selected payee
-        </Text>
-      </View>
-
       {/* Selected Payee Row */}
       <View style={styles.payeeRow}>
         <Avatar
@@ -429,7 +423,17 @@ export default function ConfirmScreen() {
       </View>
 
       {/* Breakdown Card */}
+      {/* Rupees first, then the token, then chain detail (money-screen hierarchy). */}
       <View style={styles.breakdownCard}>
+        <View style={styles.breakdownRow}>
+          <Text variant="body" color={colors.text.secondary}>
+            Shop receives
+          </Text>
+          <Text variant="bodyMedium" color={colors.text.primary}>
+            {`₹${inrAmount} over UPI`}
+          </Text>
+        </View>
+
         <View style={styles.breakdownRow}>
           <Text variant="body" color={colors.text.secondary}>
             You pay
@@ -476,7 +480,7 @@ export default function ConfirmScreen() {
             SolUPI fee (0.5%, min ₹1)
           </Text>
           <Text variant="bodyMedium" color={colors.text.primary}>
-            {`₹${feeInr.toFixed(2)}`}
+            {formatINR(feeInr)}
           </Text>
         </View>
 
@@ -489,14 +493,6 @@ export default function ConfirmScreen() {
           </Text>
         </View>
 
-        <View style={styles.breakdownRow}>
-          <Text variant="body" color={colors.text.secondary}>
-            Shop receives
-          </Text>
-          <Text variant="bodyMedium" color={colors.text.primary}>
-            {`₹${inrAmount} over UPI`}
-          </Text>
-        </View>
       </View>
 
       {/* Pay With Sheet */}
@@ -658,15 +654,6 @@ const styles = StyleSheet.create({
     height: layout.touch,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  selectedPayeeBand: {
-    backgroundColor: colors.band,
-    paddingHorizontal: space.lg,
-    paddingVertical: 10,
-    marginTop: space.xs,
-  },
-  bandLabel: {
-    fontFamily: fonts.medium,
   },
   payeeRow: {
     flexDirection: 'row',

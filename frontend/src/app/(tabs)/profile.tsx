@@ -93,7 +93,8 @@ export default function ProfileScreen() {
               {me.name}
             </Text>
             <Text variant="body" color={colors.text.secondary} align="center">
-              {me.demo ? 'Test wallet on this phone' : (me.email ?? 'Signed in with Google')}
+              {/* A wallet connected over Mobile Wallet Adapter keeps its key in the wallet app; SolUPI never signs anyone in. */}
+              {me.demo ? 'Test wallet on this phone' : (me.email ?? 'Connected with Mobile Wallet Adapter')}
             </Text>
             {hasSgt ? <StatusBadge status="completed" label="Seeker" /> : null}
           </View>

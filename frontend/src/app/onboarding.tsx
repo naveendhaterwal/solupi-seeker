@@ -25,9 +25,9 @@ export default function OnboardingScreen() {
 
   const PAGES: Page[] = [
     {
-      lead: 'Your stablecoins.',
+      lead: 'Your crypto.',
       accent: 'India’s payment network.',
-      body: 'Pay any UPI QR in India from your USDC balance.',
+      body: 'Pay any UPI QR in India from your Solana wallet, priced in rupees by CoinGecko.',
       art: <PathArt />,
     },
     {
@@ -38,8 +38,8 @@ export default function OnboardingScreen() {
     },
     {
       lead: 'Pay with',
-      accent: 'USDC.',
-      body: 'You approve the USDC in your wallet. SolUPI pays the shop in rupees over UPI.',
+      accent: 'any token.',
+      body: 'Pay with SOL, USDC or another token. You approve it in your wallet. SolUPI pays the shop in rupees over UPI.',
       art: <PreviewCard />,
     },
   ];
@@ -152,12 +152,12 @@ export default function OnboardingScreen() {
 /** Page 1: where the money goes, drawn with the app's own icon discs. */
 function PathArt() {
   const steps: { icon: IconName; title: string; detail: string; primary?: boolean }[] = [
-    { icon: 'wallet', title: 'USDC in your wallet', detail: 'On Solana' },
+    { icon: 'wallet', title: 'Crypto in your wallet', detail: 'SOL, USDC or tokens on Solana' },
     { icon: 'scan', title: 'SolUPI', detail: 'Converts and settles', primary: true },
     { icon: 'store', title: '₹ to any UPI merchant', detail: 'Over UPI' },
   ];
   return (
-    <View style={styles.pathWrap} accessible accessibilityLabel="USDC in your wallet, through SolUPI, to rupees at any UPI merchant">
+    <View style={styles.pathWrap} accessible accessibilityLabel="Crypto in your wallet, through SolUPI, to rupees at any UPI merchant">
       <Card style={styles.path}>
       {steps.map((st, i) => (
         <View key={st.title}>

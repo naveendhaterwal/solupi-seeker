@@ -7,21 +7,25 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   onRemove: () => void;
+  /** Connected over Mobile Wallet Adapter: disconnect, the key stays in the wallet app. */
+  external?: boolean;
 };
 
-export function RemoveWalletSheet({ visible, onClose, onRemove }: Props) {
+export function RemoveWalletSheet({ visible, onClose, onRemove, external = false }: Props) {
   return (
     <BottomSheet visible={visible} onClose={onClose}>
       <View style={styles.content}>
         <View style={styles.header}>
-          <Text variant="title">Remove wallet from this phone?</Text>
+          <Text variant="title">{external ? 'Disconnect your wallet?' : 'Remove wallet from this phone?'}</Text>
           <Text variant="body" color={colors.text.secondary}>
-            The test wallet key is deleted from this phone. Any test USDC in it can no longer be used here.
+            {external
+              ? 'SolUPI forgets this wallet on this phone. Your key and funds stay in your wallet app.'
+              : 'The test wallet key is deleted from this phone. Any test USDC in it can no longer be used here.'}
           </Text>
         </View>
         <View style={styles.actions}>
           <Button
-            label="Remove"
+            label={external ? 'Disconnect' : 'Remove'}
             kind="destructive"
             onPress={() => {
               onClose();

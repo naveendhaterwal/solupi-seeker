@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import {
@@ -10,10 +10,11 @@ import {
   Screen,
   Text,
   Touchable,
+  SectionHeader,
   TransactionRow,
 } from '@/components';
 import { partyFor } from '@/lib/history';
-import { formatActivityDate } from '@/lib/dates';
+import { formatTime, groupLabel } from '@/lib/dates';
 import { useAppState } from '@/state/AppState';
 import { colors, fonts, layout, radius, space } from '@/theme';
 
@@ -141,13 +142,21 @@ export default function ActivityScreen() {
         </View>
       ) : (
         <View style={styles.listContainer}>
-          {filteredTransactions.map((t) => {
+          {filteredTransactions.map((t, i) => {
             const p = partyFor(t);
+            // A day header (Today, Yesterday, 30 Sep 2026) starts each run of payments from the same day.
+            const day = groupLabel(t.at);
+            const newDay = i === 0 || groupLabel(filteredTransactions[i - 1].at) !== day;
             return (
+              <Fragment key={t.id}>
+              {newDay ? (
+                <View style={[styles.dayHeader, i > 0 && styles.dayHeaderGap]}>
+                  <SectionHeader title={day} variant="group" />
+                </View>
+              ) : null}
               <TransactionRow
-                key={t.id}
                 title={p.name}
-                subtitle={formatActivityDate(t.at)}
+                subtitle={formatTime(t.at)}
                 at={t.at}
                 amountInr={t.amountInr}
                 direction={t.direction}
@@ -155,6 +164,7 @@ export default function ActivityScreen() {
                 partyUpi={p.upiId}
                 onPress={() => router.push({ pathname: '/activity/[id]', params: { id: t.id } })}
               />
+              </Fragment>
             );
           })}
         </View>
@@ -246,6 +256,12 @@ const styles = StyleSheet.create({
   },
   listContainer: {
     width: '100%',
+  },
+  dayHeader: {
+    paddingHorizontal: space.xl,
+  },
+  dayHeaderGap: {
+    marginTop: space.lg,
   },
   emptyWrap: {
     paddingHorizontal: space.xl,

@@ -11,6 +11,14 @@ export function formatINR(value: number, opts: { sign?: '+' | '-' } = {}) {
   return opts.sign ? `${opts.sign} ${body}` : body;
 }
 
+/** Price of one token in rupees: ₹5,618.40 for SOL, ₹0.0001768 for BONK (4 significant digits under ₹1). */
+export function formatInrPrice(price: number): string {
+  if (!isFinite(price) || price <= 0) return '—';
+  return price >= 1
+    ? `₹${price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : `₹${price.toLocaleString('en-IN', { maximumSignificantDigits: 4 })}`;
+}
+
 /** Formats an integer or float with Indian comma grouping without the currency symbol. */
 export function formatNumber(value: number) {
   return inr.format(value);
@@ -52,6 +60,18 @@ export function formatTokenAmount(value: number, maxDecimals: number): string {
   const factor = 10 ** maxDecimals;
   const floored = Math.floor(value * factor + 1e-9) / factor;
   return floored.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: maxDecimals });
+}
+
+/** Decimals worth showing for a token amount: big amounts need fewer (2,96,210.53 BONK), small ones more (0.001257 SOL). */
+export function tokenDisplayDigits(amount: number): number {
+  const a = Math.abs(amount);
+  return a >= 1000 ? 2 : a >= 1 ? 4 : 6;
+}
+
+/** A token amount someone paid or will pay, for reading: 296210.526316 → "2,96,210.53". The exact amount still goes on-chain. */
+export function formatTokenDisplay(amount: number): string {
+  if (!isFinite(amount) || amount <= 0) return '0';
+  return amount.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: tokenDisplayDigits(amount) });
 }
 
 /** Lamports → "0.001257": the exact SOL a payment moves, so Confirm, Approve and Waiting all show the same number. */

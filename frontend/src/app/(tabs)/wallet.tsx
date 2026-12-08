@@ -91,7 +91,7 @@ export default function WalletScreen() {
     prefs.hideBalance
       ? '••••'
       : todayInrChange !== 0
-        ? `${changeArrow}₹${changeAbsInr.toFixed(2)} (${Math.abs(todayPctChange).toFixed(1)}%) today`
+        ? `${changeArrow}${formatINR(changeAbsInr)} (${Math.abs(todayPctChange).toFixed(1)}%) today`
         : '0.0% today';
 
   const changeColor =

@@ -94,10 +94,9 @@ export default function PaymentDetailsScreen() {
   const isDemo = confirmationSource === 'demo' || currentTx.demoUpi;
 
   const upiRef = currentTx.upiRef || pmt?.upiReference || '';
+  // "Simulated (DEMO)" is the sub line under the value, so the reference itself stays short enough to fit.
   const upiRefDisplay = upiRef
-    ? isDemo
-      ? `${upiRef} (simulated)`
-      : upiRef
+    ? upiRef
     : isPending
       ? 'Pending'
       : '—';
@@ -179,7 +178,7 @@ export default function PaymentDetailsScreen() {
               SolUPI fee (0.5%, min ₹1)
             </Text>
             <Text variant="bodyMedium" color={colors.text.primary} align="right" style={styles.value}>
-              {`₹${feeInr.toFixed(2)}`}
+              {formatINR(feeInr)}
             </Text>
           </View>
 
@@ -212,7 +211,7 @@ export default function PaymentDetailsScreen() {
                 accessibilityLabel={`UTR ${upiRef}, double tap to copy`}
                 style={styles.upiRefCol}
               >
-                <Text variant="bodyMedium" color={colors.text.primary} align="right" style={styles.value}>
+                <Text variant="bodyMedium" color={colors.text.primary} align="right" style={styles.value} numberOfLines={1} ellipsizeMode="middle">
                   {upiRefDisplay}
                 </Text>
                 <Text variant="caption" color={colors.text.secondary} align="right">
@@ -221,7 +220,7 @@ export default function PaymentDetailsScreen() {
               </Touchable>
             ) : (
               <View style={styles.upiRefCol}>
-                <Text variant="bodyMedium" color={colors.text.primary} align="right" style={styles.value}>
+                <Text variant="bodyMedium" color={colors.text.primary} align="right" style={styles.value} numberOfLines={1} ellipsizeMode="middle">
                   {upiRefDisplay}
                 </Text>
                 {upiRef ? (
@@ -331,9 +330,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  // flexShrink + minWidth 0: lets a long reference shrink instead of running past the card edge.
   upiRefCol: {
     alignItems: 'flex-end',
     gap: 2,
+    flexShrink: 1,
+    minWidth: 0,
+    marginLeft: space.md,
   },
   value: {
     fontFamily: fonts.medium,

@@ -15,7 +15,7 @@ import {
   Touchable,
   useToast,
 } from '@/components';
-import { formatINR, formatTokenAmount, shortAddress } from '@/lib/format';
+import { formatINR, formatInrPrice, formatTokenAmount, shortAddress } from '@/lib/format';
 import { colors, layout, space } from '@/theme';
 import { KNOWN_TOKENS, SOL_MINT } from '@/wallet/tokens';
 import { useTokens as useTokensHook } from '@/wallet';
@@ -79,7 +79,7 @@ export default function TokenDetailScreen() {
 
   const rateText =
     token.inrPrice != null
-      ? `1 ${token.symbol} = ₹${token.inrPrice.toLocaleString('en-IN')}`
+      ? `1 ${token.symbol} = ${formatInrPrice(token.inrPrice)}`
       : 'Price unavailable';
 
   const headerTitleNode = (

@@ -40,6 +40,8 @@ export default function ManageWalletScreen() {
   const toast = useToast();
   const { wallet, dispatch } = useAppState();
   const address = wallet.address ?? '';
+  // An MWA wallet's key lives in the wallet app, so recovery and removal mean something different from the device test wallet.
+  const external = wallet.kind === 'mwa';
   const [sheet, setSheet] = useState<Sheet>(null);
   const close = () => setSheet(null);
 
@@ -80,17 +82,24 @@ export default function ManageWalletScreen() {
 
           <View style={styles.divider} />
 
-          <Touchable
-            onPress={() => setSheet('recovery')}
-            style={styles.row}
-            accessibilityRole="button"
-            accessibilityLabel="Wallet recovery details"
-          >
-            <Text variant="bodyMedium" color={colors.text.secondary}>Recovery</Text>
-            <Text variant="body" color={colors.text.primary}>
-              Key on this phone
-            </Text>
-          </Touchable>
+          {external ? (
+            <View style={styles.row}>
+              <Text variant="bodyMedium" color={colors.text.secondary}>Recovery</Text>
+              <Text variant="body" color={colors.text.primary}>In your wallet app</Text>
+            </View>
+          ) : (
+            <Touchable
+              onPress={() => setSheet('recovery')}
+              style={styles.row}
+              accessibilityRole="button"
+              accessibilityLabel="Wallet recovery details"
+            >
+              <Text variant="bodyMedium" color={colors.text.secondary}>Recovery</Text>
+              <Text variant="body" color={colors.text.primary}>
+                Key on this phone
+              </Text>
+            </Touchable>
+          )}
 
           <View style={styles.divider} />
 
@@ -126,7 +135,7 @@ export default function ManageWalletScreen() {
             Danger zone
           </Text>
           <Button
-            label="Remove from this phone"
+            label={external ? 'Disconnect wallet' : 'Remove from this phone'}
             kind="destructive"
             onPress={() => setSheet('remove')}
           />
@@ -136,7 +145,7 @@ export default function ManageWalletScreen() {
       {/* Sheets matching screens 31, 32, 33 */}
       <WalletRecoverySheet visible={sheet === 'recovery'} onClose={close} />
       <ConnectedAppsSheet visible={sheet === 'apps'} onClose={close} />
-      <RemoveWalletSheet visible={sheet === 'remove'} onClose={close} onRemove={handleRemove} />
+      <RemoveWalletSheet visible={sheet === 'remove'} onClose={close} onRemove={handleRemove} external={external} />
     </Screen>
   );
 }

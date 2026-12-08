@@ -49,7 +49,7 @@ export default function ReceiveScreen() {
       footer={
         <View style={styles.footer}>
           <Button label="Share" icon="share" kind="secondary" onPress={share} style={styles.flex} />
-          <Button label="Copy address" icon="copy" onPress={() => copy(address, 'Wallet address')} style={styles.flex} />
+          <Button label="Copy" icon="copy" accessibilityLabel="Copy wallet address" onPress={() => copy(address, 'Wallet address')} style={styles.flex} />
         </View>
       }
     >

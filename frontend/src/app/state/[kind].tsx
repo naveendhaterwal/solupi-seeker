@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { AppHeader, ErrorState, Screen, StateView } from '@/components';
+import { AppHeader, Card, DetailRow, ErrorState, Screen, StateView } from '@/components';
 import { floorTokenAmount } from '@/lib/format';
 import { useAppState } from '@/state/AppState';
 import { space } from '@/theme';
@@ -33,7 +33,7 @@ export default function StateScreen() {
         <StateView
           tone="success"
           icon="checkCircle"
-          title="Your Solana wallet is ready."
+          title="Your Solana wallet is ready"
           body="It's connected on Solana devnet. Tap Get test funds in Wallet for free test SOL, USDC and tokens, then pay any UPI QR."
           primary={{
             label: 'Continue',
@@ -84,10 +84,19 @@ export default function StateScreen() {
           tone="warning"
           icon="alert"
           title="The shop wasn't paid"
-          body={`Your ${paid ?? 'payment'} reached SolUPI on Solana, but the shop wasn't paid in time. The money is held by SolUPI, not lost. Keep payment ID ${id ?? ''} to get it back.`}
+          // Say exactly where the money is and what the person does next. There is no automatic refund, so don't imply one.
+          body={`Your ${paid ?? 'payment'} reached SolUPI on Solana, but the rupee payment to the shop didn't go through. SolUPI holds it; it isn't sent back on its own. To get it back, send the payment ID below through Profile, Help and support.`}
           primary={{ label: 'View in Activity', onPress: () => router.dismissTo('/activity') }}
           secondary={{ label: 'Back to home', onPress: home }}
-        />
+        >
+          {id ? (
+            <Card>
+              {/* "0.004213 SOL (0.56 USDC)": the USDC goes on its own line so it fits a 360pt screen. */}
+              {paid ? <DetailRow label="Held by SolUPI" value={paid.split(' (')[0]} sub={paid.includes(' (') ? paid.split(' (')[1].replace(/\)$/, '') : undefined} /> : null}
+              <DetailRow label="Payment ID" value={id} copyable />
+            </Card>
+          ) : null}
+        </ErrorState>
       )}
 
       {kind === 'network' && (

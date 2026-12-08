@@ -1,11 +1,10 @@
 import { StyleSheet, View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
-import { colors, fonts, radius, space } from '@/theme';
-import { formatUSDC } from '@/lib/format';
+import { colors, radius, space } from '@/theme';
+import { formatINR, formatUSDC } from '@/lib/format';
 import { Text } from '../primitives/Text';
+import { DetailRow } from '../lists/DetailRow';
 import { Touchable } from '../primitives/Touchable';
-import { useToast } from '../feedback/Toast';
 import type { SummaryLine } from '../money/PaymentSummary';
 import type { MerchantInfo } from './MerchantCard';
 
@@ -27,13 +26,6 @@ type Props = {
  * merchant · large rupee amount · crypto amount · breakdown lines.
  */
 export function ReceiptCard({ merchant, inr, usdc, lines, paidWith, proofUrl, onProofPress }: Props) {
-  const toast = useToast();
-
-  const handleCopy = async (val: string) => {
-    await Clipboard.setStringAsync(val);
-    toast.show('Copied');
-  };
-
   return (
     <View style={styles.card}>
       <View style={styles.heroSection}>
@@ -41,7 +33,7 @@ export function ReceiptCard({ merchant, inr, usdc, lines, paidWith, proofUrl, on
           {merchant.name}
         </Text>
         <Text variant="amountHero" color={colors.text.primary} style={styles.heroAmount}>
-          {`₹${inr.toFixed(2)}`}
+          {formatINR(inr)}
         </Text>
         <Text variant="body" color={colors.text.secondary}>
           {paidWith ?? formatUSDC(usdc)}
@@ -49,38 +41,13 @@ export function ReceiptCard({ merchant, inr, usdc, lines, paidWith, proofUrl, on
       </View>
 
       <View style={styles.lines}>
+        {/* DetailRow, like every other label/value list: long values shrink and copy icons stay inside the card. */}
         {lines.map((l) => (
-          <View key={l.label} style={styles.lineRow}>
-            <Text variant="body" color={colors.text.secondary}>
-              {l.label}
-            </Text>
-            {l.copyable ? (
-              <Touchable
-                onPress={() => handleCopy(l.copyValue ?? l.value)}
-                accessibilityRole="button"
-                accessibilityLabel={l.accessibilityLabel ?? `${l.label} ${l.value}, double tap to copy`}
-              >
-                <Text variant="bodyMedium" color={colors.text.primary} align="right" style={styles.lineValue}>
-                  {l.value}
-                </Text>
-              </Touchable>
-            ) : (
-              <View style={styles.lineEnd}>
-                <Text variant="bodyMedium" color={colors.text.primary} align="right" style={styles.lineValue}>
-                  {l.value}
-                </Text>
-                {l.sub ? (
-                  <Text variant="caption" color={colors.text.secondary} align="right">
-                    {l.sub}
-                  </Text>
-                ) : null}
-              </View>
-            )}
-          </View>
+          <DetailRow key={l.label} label={l.label} value={l.value} sub={l.sub} copyable={l.copyable} copyValue={l.copyValue} />
         ))}
 
         {proofUrl ? (
-          <View style={styles.lineRow}>
+          <View style={styles.proofRow}>
             <Text variant="body" color={colors.text.secondary}>
               Payment proof
             </Text>
@@ -118,19 +85,12 @@ const styles = StyleSheet.create({
     marginTop: space.xxs,
   },
   lines: {
-    gap: space.md,
+    gap: space.xs,
   },
-  lineRow: {
+  proofRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  lineEnd: {
-    alignItems: 'flex-end',
-    gap: space.xxs,
-  },
-  lineValue: {
-    fontFamily: fonts.medium,
   },
   proofThumbnail: {
     width: 64,

@@ -6,7 +6,7 @@ import { explorerTxUrl } from '@/lib/explorer';
 import { getPaymentProofUrl } from '@/api/payments';
 import { NETWORK } from '@/data/mock';
 import { formatDate, formatTime } from '@/lib/dates';
-import { calculateFeeInr, shortAddress } from '@/lib/format';
+import { calculateFeeInr, formatINR, shortAddress } from '@/lib/format';
 import { shareReceipt } from '@/lib/receipt';
 import { partyFor } from '@/lib/history';
 import { useAppState } from '@/state/AppState';
@@ -25,11 +25,8 @@ export default function ReceiptScreen() {
   const feeInr = tx.feeInr ?? calculateFeeInr(tx.amountInr);
   const isOperator = tx.upiConfirmationSource === 'operator';
   const isDemo = tx.upiConfirmationSource === 'demo' || tx.demoUpi;
-  const upiRefDisplay = tx.upiRef
-    ? tx.upiRef
-    : isDemo
-      ? 'Simulated (DEMO)'
-      : '—';
+  const upiRefDisplay = tx.upiRef ? tx.upiRef : isDemo ? 'Simulated (DEMO)' : '—';
+  // Says who confirmed the rupee payout, under the reference itself, so it isn't a second row repeating it.
   const confirmationSource = isDemo ? 'Simulated (DEMO)' : 'Confirmed by operator';
 
   return (
@@ -49,21 +46,19 @@ export default function ReceiptScreen() {
           onProofPress={() => setProofOpen(true)}
           lines={[
             { label: 'Date', value: `${formatDate(tx.at)}, ${formatTime(tx.at)}` },
-            { label: 'Paid with', value: tx.paidWith ?? `${tx.usdc.toFixed(2)} USDC` },
             { label: 'Rate', value: `1 USDC = ₹${(tx.rate ?? rate).toFixed(2)}`, sub: 'Price data by CoinGecko' },
             { label: 'Payment ID', value: tx.id, copyable: true, copyValue: tx.id },
-            { label: 'SolUPI fee (0.5%, min ₹1)', value: `₹${feeInr.toFixed(2)}` },
+            { label: 'SolUPI fee (0.5%, min ₹1)', value: formatINR(feeInr) },
             { label: 'Network', value: `Solana (${NETWORK})` },
             {
               label: isOperator ? 'UPI reference (UTR)' : 'UPI reference',
               value: upiRefDisplay,
-              sub: tx.upiRef && isDemo ? 'Simulated (DEMO)' : undefined,
+              sub: tx.upiRef ? confirmationSource : undefined,
               copyable: !!tx.upiRef,
               copyValue: tx.upiRef,
               accessibilityLabel: isOperator && tx.upiRef ? `UTR ${tx.upiRef}, double tap to copy` : undefined,
             },
             { label: 'Solana transaction', value: shortAddress(tx.signature), copyable: true, copyValue: tx.signature },
-            { label: 'Confirmed by', value: confirmationSource },
           ]}
         />
         {tx.signature ? <ExplorerLink url={explorerTxUrl(tx.signature)} /> : null}

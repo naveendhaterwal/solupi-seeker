@@ -1,7 +1,7 @@
 import type { Payment } from '@/api/payments';
 import type { PaymentStatus as RowStatus } from '@/components/feedback/StatusBadge';
 import { parties, type Party, type Transaction } from '@/data/mock';
-import { formatFallbackName, formatSolLamports, formatTokenAmount, getInitials } from './format';
+import { formatFallbackName, formatSolLamports, formatTokenDisplay, getInitials } from './format';
 import { findTestToken } from '@/wallet/testTokens';
 import { isFailure } from './paymentTimeline';
 
@@ -18,7 +18,7 @@ export function rowStatus(p: Payment): RowStatus {
 export function paidWith(p: Pick<Payment, 'payToken' | 'usdcAmount' | 'solAmount' | 'payMint' | 'payTokenAmount'>): string {
   if (p.payToken === 'SOL' && p.solAmount) return `${formatSolLamports(p.solAmount)} SOL`;
   const t = p.payToken === 'SPL' && p.payMint ? findTestToken(p.payMint) : undefined;
-  if (t && p.payTokenAmount) return `${formatTokenAmount(Number(p.payTokenAmount) / 10 ** t.decimals, t.decimals)} test ${t.symbol}`;
+  if (t && p.payTokenAmount) return `${formatTokenDisplay(Number(p.payTokenAmount) / 10 ** t.decimals)} test ${t.symbol}`;
   return `${p.usdcAmount.toFixed(2)} USDC`;
 }
 
