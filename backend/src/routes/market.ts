@@ -1,3 +1,4 @@
+import { PublicKey } from '@solana/web3.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import {
@@ -19,6 +20,19 @@ const TOKEN_DECIMALS: Record<string, number> = {
   DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263: 5, // BONK
 };
 
+const BASE58_MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+function assertValidMint(mint: string): void {
+  if (!BASE58_MINT.test(mint)) {
+    throw new HttpError(400, 'INVALID_MINT', 'Invalid Solana mint address');
+  }
+  try {
+    new PublicKey(mint);
+  } catch {
+    throw new HttpError(400, 'INVALID_MINT', 'Invalid Solana mint address');
+  }
+}
+
 const QuoteQuerySchema = z.object({
   mint: z.string().trim().min(1),
   inr: z.coerce.number().finite().positive(),
@@ -38,10 +52,15 @@ marketRouter.get('/quote', async (req, res, next) => {
   try {
     const parsed = QuoteQuerySchema.safeParse(req.query);
     if (!parsed.success) {
+      const rawMint = typeof req.query.mint === 'string' ? req.query.mint.trim() : '';
+      if (!rawMint) {
+        throw new HttpError(400, 'INVALID_MINT', 'Missing or invalid Solana mint address');
+      }
       throw new HttpError(400, 'INVALID_REQUEST', 'Missing or invalid mint/inr query parameters');
     }
 
     const { mint, inr } = parsed.data;
+    assertValidMint(mint);
     const decimals = parsed.data.decimals ?? TOKEN_DECIMALS[mint] ?? 6;
     const price = await getInrPrice(mint);
     const tokenAmount = roundUpTokenAmount(inr, price.inrPerToken, decimals);
@@ -64,9 +83,10 @@ marketRouter.get('/guard', async (req, res, next) => {
   try {
     const parsed = GuardQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      throw new HttpError(400, 'INVALID_REQUEST', 'Missing or invalid mint query parameter');
+      throw new HttpError(400, 'INVALID_MINT', 'Missing or invalid Solana mint address');
     }
 
+    assertValidMint(parsed.data.mint);
     const guard = await getGuard(parsed.data.mint);
     res.json({
       ...guard,

@@ -55,7 +55,7 @@ describe('market Coingecko proxy', () => {
   });
 
   it('unlisted token uses onchain fallback and reports source: onchain', async () => {
-    const unlistedMint = 'UnlistedMint111111111111111111111111111111111';
+    const unlistedMint = '7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs';
     globalThis.fetch = (async (input: string | URL | Request) => {
       const url = input.toString();
       if (url.includes('/simple/token_price/solana')) {
@@ -147,6 +147,38 @@ describe('market Coingecko proxy', () => {
       const body = (await res.json()) as { tokenAmount: number };
       // 100 / 92.71 = 1.07863229425... -> ceil at 6 decimals = 1.078633
       assert.equal(body.tokenAmount, 1.078633);
+    });
+  });
+
+  it('rejects invalid mint on /quote with 400 INVALID_MINT without calling fetch', async () => {
+    let fetchCalled = false;
+    globalThis.fetch = (async () => {
+      fetchCalled = true;
+      throw new Error('should not be called');
+    }) as typeof fetch;
+
+    await withServer(async (baseUrl) => {
+      const res = await originalFetch(`${baseUrl}/api/market/quote?mint=not-a-mint&inr=100`);
+      assert.equal(res.status, 400);
+      const body = (await res.json()) as { error?: { code?: string } };
+      assert.equal(body.error?.code, 'INVALID_MINT');
+      assert.equal(fetchCalled, false);
+    });
+  });
+
+  it('rejects invalid mint on /guard with 400 INVALID_MINT without calling fetch', async () => {
+    let fetchCalled = false;
+    globalThis.fetch = (async () => {
+      fetchCalled = true;
+      throw new Error('should not be called');
+    }) as typeof fetch;
+
+    await withServer(async (baseUrl) => {
+      const res = await originalFetch(`${baseUrl}/api/market/guard?mint=0OIl_invalid_mint`);
+      assert.equal(res.status, 400);
+      const body = (await res.json()) as { error?: { code?: string } };
+      assert.equal(body.error?.code, 'INVALID_MINT');
+      assert.equal(fetchCalled, false);
     });
   });
 });
