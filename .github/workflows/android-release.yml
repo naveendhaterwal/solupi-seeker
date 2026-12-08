@@ -38,6 +38,10 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      - name: Check no platform file is shadowed
+        working-directory: frontend
+        run: node scripts/check-platform-files.mjs
+
       - name: Expo prebuild Android
         working-directory: frontend
         run: npx expo prebuild --platform android --clean --no-install
@@ -56,6 +60,14 @@ jobs:
           SOLUPI_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SOLUPI_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+
+      - name: Check the bundle (MWA included, no CoinGecko key)
+        run: |
+          BUNDLE=$(mktemp)
+          unzip -p frontend/android/app/build/outputs/apk/release/app-release.apk assets/index.android.bundle > "$BUNDLE"
+          if ! LC_ALL=C grep -a -q -F 'solupi.mwa.authToken.v1' "$BUNDLE"; then echo "MWA wallet is missing from the bundle"; exit 1; fi
+          if LC_ALL=C grep -a -q -E 'CG-[A-Za-z0-9]{10,}' "$BUNDLE"; then echo "A CoinGecko key is in the bundle"; exit 1; fi
+          echo "bundle OK"
 
       - name: Package APK and SHA-256
         id: package

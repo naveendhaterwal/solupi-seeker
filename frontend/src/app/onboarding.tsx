@@ -232,11 +232,14 @@ const styles = StyleSheet.create({
   },
   page: { paddingHorizontal: layout.screenX + space.xs, paddingTop: space.md },
   body: { marginTop: space.md, maxWidth: 340 },
+  // Top-aligned, not centred: on short or large-font phones a centred card spilled up over the text.
   artWrap: {
     flex: 1,
+    minHeight: 0,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     paddingVertical: space.lg,
+    overflow: 'hidden',
   },
   pathWrap: { alignSelf: 'stretch' },
   path: { padding: space.lg },
