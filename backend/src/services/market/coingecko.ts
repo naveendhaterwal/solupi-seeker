@@ -71,6 +71,20 @@ const numericField = z
     return Number.isFinite(n) ? n : null;
   });
 
+const booleanField = z
+  .union([z.boolean(), z.string()])
+  .nullable()
+  .optional()
+  .transform((v) => {
+    if (typeof v === 'boolean') return v;
+    if (typeof v === 'string') {
+      const lower = v.trim().toLowerCase();
+      if (lower === 'true' || lower === 'yes') return true;
+      if (lower === 'false' || lower === 'no') return false;
+    }
+    return null;
+  });
+
 const OnchainTokenInfoSchema = z.object({
   data: z
     .object({
@@ -79,7 +93,7 @@ const OnchainTokenInfoSchema = z.object({
           gt_score: numericField,
           mint_authority: z.string().nullable().optional(),
           freeze_authority: z.string().nullable().optional(),
-          is_honeypot: z.boolean().nullable().optional(),
+          is_honeypot: booleanField,
           holders: z
             .object({
               distribution_percentage: z
