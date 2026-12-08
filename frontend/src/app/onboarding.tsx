@@ -46,7 +46,11 @@ export default function OnboardingScreen() {
 
   const busy = wallet.status === 'signingIn' || wallet.status === 'creatingWallet';
   // After Log out the key is still on the phone; after Reset it's gone and a new one is made.
-  const createLabel = wallet.hasLocalWallet ? 'Open my wallet' : 'Create wallet';
+  const createLabel = wallet.hasLocalWallet
+    ? 'Open my wallet'
+    : wallet.kind === 'mwa'
+      ? 'Connect wallet'
+      : 'Create wallet';
 
   // Wallet created or opened → "Your Solana wallet is ready."
   useEffect(() => {
@@ -132,7 +136,11 @@ export default function OnboardingScreen() {
             </Text>
           ) : (
             <Text variant="caption" tone="secondary" align="center">
-              {wallet.hasLocalWallet ? 'Your devnet wallet is saved on this phone.' : 'A Solana devnet wallet is created on this phone. No sign-up.'}
+              {wallet.hasLocalWallet
+                ? 'Your devnet wallet is saved on this phone.'
+                : wallet.kind === 'mwa'
+                  ? 'Connect your Solana Mobile wallet on devnet.'
+                  : 'A Solana devnet wallet is created on this phone. No sign-up.'}
             </Text>
           )}
         </View>

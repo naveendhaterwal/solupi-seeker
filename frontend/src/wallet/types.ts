@@ -1,7 +1,7 @@
 import type { Connection, Transaction } from '@solana/web3.js';
 
-/** 'demo': a devnet key stored on this phone. */
-export type WalletKind = 'demo';
+/** 'demo': a devnet key stored on this phone. 'mwa': Solana Mobile Wallet Adapter. */
+export type WalletKind = 'demo' | 'mwa';
 
 export type WalletStatus =
   | 'initializing' // SDK restoring a session

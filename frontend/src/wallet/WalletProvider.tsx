@@ -1,10 +1,27 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import { openSession } from '@/api/payments';
 import { DemoWalletProvider } from './demo';
+import { MwaWalletProvider } from './mwa';
 import { useWallet } from './WalletContext';
 
-/** The wallet is a Solana devnet key stored on this device (see demo.tsx); the same one on every launch. */
+const useMwa =
+  Platform.OS === 'android' && Constants.executionEnvironment !== 'storeClient';
+
+/**
+ * Selects Mobile Wallet Adapter on native Android dev builds, and the local
+ * devnet demo wallet on web / Expo Go / iOS.
+ */
 export function WalletProvider({ children }: { children: ReactNode }) {
+  if (useMwa) {
+    return (
+      <MwaWalletProvider>
+        <SessionSync />
+        {children}
+      </MwaWalletProvider>
+    );
+  }
   return (
     <DemoWalletProvider>
       <SessionSync />
