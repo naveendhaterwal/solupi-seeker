@@ -31,5 +31,11 @@ export const API_URL =
     ? getLocalApiUrl()
     : HOSTED_API_URL);
 
-/** Public RPC used by the wallet to read balances and broadcast. Verification happens server-side. */
-export const SOLANA_RPC_URL = process.env.EXPO_PUBLIC_SOLANA_RPC_URL ?? 'https://api.devnet.solana.com';
+/**
+ * The wallet's Solana RPC: our backend's pass-through (/api/rpc), not the public devnet node, which
+ * rate-limits (429) shared phone IPs. Set EXPO_PUBLIC_SOLANA_RPC_URL only to bypass it.
+ * Verification still happens server-side.
+ */
+export const SOLANA_RPC_URL = process.env.EXPO_PUBLIC_SOLANA_RPC_URL || `${API_URL}/api/rpc`;
+/** Subscriptions (transaction confirmation) can't go through a serverless HTTP route; they stay on devnet's socket. */
+export const SOLANA_WS_URL = 'wss://api.devnet.solana.com';
