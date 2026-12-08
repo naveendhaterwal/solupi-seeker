@@ -34,7 +34,7 @@ export default function StateScreen() {
           tone="success"
           icon="checkCircle"
           title="Your Solana wallet is ready."
-          body="It lives on this phone, on Solana devnet. Tap Get test funds in Wallet for free test SOL, USDC and tokens, then pay any UPI QR."
+          body="It's connected on Solana devnet. Tap Get test funds in Wallet for free test SOL, USDC and tokens, then pay any UPI QR."
           primary={{
             label: 'Continue',
             icon: 'forward',

@@ -74,7 +74,7 @@ export default function ScanScreen() {
   }
 
   async function uploadQr() {
-    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: false, selectionLimit: 1 });
     if (picked.canceled || !picked.assets[0]) return;
     const codes = await scanFromURLAsync(picked.assets[0].uri, ['qr']).catch(() => []);
     if (!codes.length) {

@@ -64,7 +64,8 @@ export function DetailRow({ label, value, sub, valueLeading, copyable, copyValue
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space.md, paddingVertical: space.xs },
   label: { flexShrink: 0 },
-  valueWrap: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 1 },
-  valueText: { alignItems: 'flex-end', flexShrink: 1 },
+  // minWidth 0: without it a long one-line value won't shrink and pushes the copy icon out of the card.
+  valueWrap: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 1, minWidth: 0 },
+  valueText: { alignItems: 'flex-end', flexShrink: 1, minWidth: 0 },
   val: { fontFamily: fonts.medium },
 });

@@ -20,7 +20,9 @@ You also need a wallet that speaks Mobile Wallet Adapter on devnet: **Fake Walle
 2. **Wallet** tab → **Get test funds**. One tap sends devnet SOL plus test BONK, JUP and SKR.
 3. **Pay** tab → tap the orange **Scan** disc → point the camera at the QR below, or use **Upload QR** with a saved copy.
 4. On **Confirm**, tap **From** and pick a token (try **BONK (test)**). Check the **Spend Guard** line, then **Pay**.
-5. Approve in the wallet → watch it confirm on Solana → tap **Simulate merchant payout (DEMO)** → open the receipt and its Solscan link.
+5. Approve in the wallet (in Fake Wallet: **Authorize**, then **Send transaction to cluster**) → watch it confirm on Solana → tap **Simulate merchant payout (DEMO)** → **View details** for the receipt and its Solana transaction.
+
+**If balances and prices don't load:** the phone can't reach `solupi-seeker-api.vercel.app`. A custom Private DNS (Settings → Private DNS) that doesn't work on your network is a common cause; set it to Automatic.
 
 <img src="docs/judge-qr.png" alt="Sample UPI QR: Test Chai Stall, INR 50, test@ybl" width="260">
 

@@ -26,9 +26,7 @@ export default function ReceiptScreen() {
   const isOperator = tx.upiConfirmationSource === 'operator';
   const isDemo = tx.upiConfirmationSource === 'demo' || tx.demoUpi;
   const upiRefDisplay = tx.upiRef
-    ? isDemo
-      ? `${tx.upiRef} (simulated)`
-      : tx.upiRef
+    ? tx.upiRef
     : isDemo
       ? 'Simulated (DEMO)'
       : '—';
@@ -59,6 +57,7 @@ export default function ReceiptScreen() {
             {
               label: isOperator ? 'UPI reference (UTR)' : 'UPI reference',
               value: upiRefDisplay,
+              sub: tx.upiRef && isDemo ? 'Simulated (DEMO)' : undefined,
               copyable: !!tx.upiRef,
               copyValue: tx.upiRef,
               accessibilityLabel: isOperator && tx.upiRef ? `UTR ${tx.upiRef}, double tap to copy` : undefined,
