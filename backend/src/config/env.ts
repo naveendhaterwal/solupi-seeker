@@ -59,6 +59,9 @@ const schema = z.object({
   /** Comma-separated Telegram chat IDs authorized to approve payments. */
   TELEGRAM_APPROVER_IDS: z.string().optional(),
 
+  COINGECKO_API_KEY: z.string().min(1),
+  COINGECKO_PLAN: z.enum(['demo', 'pro']).default('pro'),
+
   DEMO_MODE: bool,
 });
 

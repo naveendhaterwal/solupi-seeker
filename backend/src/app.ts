@@ -8,6 +8,7 @@ import { configRouter } from './routes/config.js';
 import { faucetRouter } from './routes/faucet.js';
 import { healthRouter } from './routes/health.js';
 import { logsRouter } from './routes/logs.js';
+import { marketRouter } from './routes/market.js';
 import { paymentsRouter } from './routes/payments.js';
 import { pricesRouter } from './routes/prices.js';
 import { swapRouter } from './routes/swap.js';
@@ -44,6 +45,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/payments', paymentsRouter);
   app.use('/api/logs', logsRouter);
+  app.use('/api/market', marketRouter);
   app.use('/api/prices', pricesRouter);
   app.use('/api/swap', swapRouter);
   app.use('/api/faucet', faucetRouter);
