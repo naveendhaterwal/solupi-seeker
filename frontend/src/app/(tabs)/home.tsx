@@ -206,7 +206,7 @@ export default function HomeScreen() {
               <Text variant="bodySemibold" color={colors.text.primary}>USD Coin</Text>
               <Text variant="caption" color={colors.text.secondary}>{`${floorTokenAmount(usdc, 2)} USDC`}</Text>
             </View>
-            {selectedToken === 'USDC' && <Icon name="check" size={20} color={colors.action.primary} />}
+            {selectedToken === 'USDC' && <Icon name="check" size={20} color={colors.selected.fg} />}
           </Touchable>
 
           <Touchable
@@ -223,7 +223,7 @@ export default function HomeScreen() {
               <Text variant="bodySemibold" color={colors.text.primary}>Solana</Text>
               <Text variant="caption" color={colors.text.secondary}>{`${floorTokenAmount(sol, 4)} SOL`}</Text>
             </View>
-            {selectedToken === 'SOL' && <Icon name="check" size={20} color={colors.action.primary} />}
+            {selectedToken === 'SOL' && <Icon name="check" size={20} color={colors.selected.fg} />}
           </Touchable>
         </View>
       </BottomSheet>
@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
   },
   tokenOptionSelected: {
     borderWidth: 1,
-    borderColor: colors.action.primary,
+    borderColor: colors.selected.border,
   },
   tokenOptionDisabled: {
     opacity: 0.6,

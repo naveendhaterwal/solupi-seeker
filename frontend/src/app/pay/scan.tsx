@@ -204,7 +204,7 @@ function Segmented({ value, onChange }: { value: Mode; onChange: (m: Mode) => vo
     <View style={styles.segmented} accessibilityRole="tablist">
       {SEGMENTS.map((s) => {
         const active = s.value === value;
-        const fg = active ? colors.text.primary : colors.text.onDark;
+        const fg = active ? colors.selected.fg : colors.text.secondary;
         return (
           <Touchable
             key={s.value}

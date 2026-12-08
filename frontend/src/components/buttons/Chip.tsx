@@ -20,7 +20,7 @@ type ChipProps = {
 };
 
 export function Chip({ label, selected, onPress, icon, variant = 'fill', trailingIcon, compact, bare }: ChipProps) {
-  const fg = selected ? colors.action.primary : colors.text.primary;
+  const fg = selected ? colors.selected.fg : colors.text.primary;
   return (
     <Touchable
       onPress={onPress}
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     borderColor: colors.hairline,
   },
   selected: {
-    borderColor: colors.action.primary,
+    borderColor: colors.selected.border,
   },
   outlineSize: {
     minHeight: layout.chipHeightSm,
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   pill: {
     borderRadius: radius.chip,
     borderWidth: 1.5,
-    borderColor: colors.action.primary,
+    borderColor: colors.selected.border,
     backgroundColor: 'transparent',
   },
 });

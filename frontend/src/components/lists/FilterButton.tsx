@@ -24,5 +24,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dot: { position: 'absolute', top: 10, right: 10, width: 8, height: 8, borderRadius: radius.pill, backgroundColor: colors.action.primary },
+  dot: { position: 'absolute', top: 10, right: 10, width: 8, height: 8, borderRadius: radius.pill, backgroundColor: colors.selected.solid },
 });

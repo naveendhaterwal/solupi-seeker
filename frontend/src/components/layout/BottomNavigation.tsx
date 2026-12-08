@@ -68,8 +68,8 @@ export function BottomNavigation({ active, onSelect, onScan }: Props) {
           );
         }
 
-        const discBg = isSelected ? colors.white : colors.navDisc;
-        const iconColor = isSelected ? colors.text.ink : colors.text.primary;
+        const discBg = isSelected ? colors.nav.activeBg : colors.navDisc;
+        const iconColor = isSelected ? colors.nav.onActiveDisc : colors.text.primary;
 
         return (
           <Touchable
@@ -124,6 +124,6 @@ const styles = StyleSheet.create({
   },
   payDiscActiveRing: {
     borderWidth: 3,
-    borderColor: colors.white,
+    borderColor: colors.selected.border,
   },
 });
