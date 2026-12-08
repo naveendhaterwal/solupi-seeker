@@ -18,7 +18,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.solupi.seeker"
+      "package": "app.solupi.seeker",
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -52,7 +53,8 @@
           "photosPermission": "SolUPI reads the photo you pick to find a UPI QR code.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "./plugins/withReleaseSigning"
     ],
     "scheme": "solupi",
     "experiments": {
