@@ -54,7 +54,7 @@ export default function ReceiptScreen() {
             { label: 'Paid with', value: tx.paidWith ?? `${tx.usdc.toFixed(2)} USDC` },
             { label: 'Rate', value: `1 USDC = ₹${(tx.rate ?? rate).toFixed(2)}`, sub: 'Price data by CoinGecko' },
             { label: 'Payment ID', value: tx.id, copyable: true, copyValue: tx.id },
-            { label: 'SolUPI fee (0.5%)', value: `₹${feeInr.toFixed(2)}` },
+            { label: 'SolUPI fee (0.5%, min ₹1)', value: `₹${feeInr.toFixed(2)}` },
             { label: 'Network', value: `Solana (${NETWORK})` },
             {
               label: isOperator ? 'UPI reference (UTR)' : 'UPI reference',

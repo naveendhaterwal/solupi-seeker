@@ -176,7 +176,7 @@ export default function PaymentDetailsScreen() {
 
           <View style={styles.row}>
             <Text variant="body" color={colors.text.secondary}>
-              SolUPI fee (0.5%)
+              SolUPI fee (0.5%, min ₹1)
             </Text>
             <Text variant="bodyMedium" color={colors.text.primary} align="right" style={styles.value}>
               {`₹${feeInr.toFixed(2)}`}
