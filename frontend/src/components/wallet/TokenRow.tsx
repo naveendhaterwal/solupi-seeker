@@ -31,19 +31,12 @@ export function TokenRow({
   hideBalance,
   onPress,
 }: Props) {
-  const changeFormatted =
-    change24h == null
-      ? '—'
-      : change24h > 0
-        ? `+${change24h.toFixed(1)}%`
-        : `${change24h.toFixed(1)}%`;
+  // Judge the sign after rounding: -0.04% shows as 0.0%, so it must be neutral, not red.
+  const pct = change24h == null ? null : Math.round(change24h * 10) / 10;
+  const changeFormatted = pct == null ? '—' : pct > 0 ? `+${pct.toFixed(1)}%` : `${pct.toFixed(1)}%`;
 
   const changeColor =
-    change24h == null || change24h === 0
-      ? colors.text.secondary
-      : change24h > 0
-        ? colors.status.success.fg
-        : colors.status.error.fg;
+    pct == null || pct === 0 ? colors.text.secondary : pct > 0 ? colors.status.success.fg : colors.status.error.fg;
 
   const displayAmount = hideBalance ? '••••' : amount;
   const displayInr = hideBalance

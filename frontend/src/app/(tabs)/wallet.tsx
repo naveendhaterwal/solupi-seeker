@@ -155,7 +155,7 @@ export default function WalletScreen() {
         {/* Network and Address Chips */}
         <View style={styles.chipsRow}>
           <View style={styles.chip}>
-            <Text variant="label" tone="secondary">
+            <Text variant="label" color={colors.selected.fg}>
               Solana devnet
             </Text>
           </View>

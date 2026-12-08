@@ -524,7 +524,7 @@ export default function ConfirmScreen() {
                 {`${floorTokenAmount(usdc, 2)} USDC`}
               </Text>
             </View>
-            {token === 'USDC' && <Icon name="check" size={20} color={colors.action.primary} />}
+            {token === 'USDC' && <Icon name="check" size={20} color={colors.selected.fg} />}
           </Touchable>
 
           <Touchable
@@ -545,7 +545,7 @@ export default function ConfirmScreen() {
                 {`${floorTokenAmount(sol, 4)} SOL`}
               </Text>
             </View>
-            {token === 'SOL' && <Icon name="check" size={20} color={colors.action.primary} />}
+            {token === 'SOL' && <Icon name="check" size={20} color={colors.selected.fg} />}
           </Touchable>
 
           {testHoldings.map((t) => {
@@ -579,7 +579,7 @@ export default function ConfirmScreen() {
                     {short ? 'Not enough' : t.testLabel}
                   </Text>
                 </View>
-                {selected && <Icon name="check" size={20} color={colors.action.primary} />}
+                {selected && <Icon name="check" size={20} color={colors.selected.fg} />}
               </Touchable>
             );
           })}
@@ -775,8 +775,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   tokenOptionSelected: {
-    borderColor: colors.action.primary,
-    backgroundColor: colors.raised,
+    borderColor: colors.selected.border,
+    backgroundColor: colors.selected.bg,
   },
   sheetTokenLogo: {
     width: 32,

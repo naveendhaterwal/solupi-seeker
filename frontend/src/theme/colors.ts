@@ -4,19 +4,19 @@
  * semantic aliases; nothing outside src/theme should contain a colour literal.
  */
 export const palette = {
-  black: '#0C0C0C',
-  bg: '#0C0C0C',
-  card: '#141414',
-  raised: '#1E1E1E',
-  hairline: '#262626',
-  border: '#262626',
-  surface: '#141414',
-  textPrimary: '#F3F3F3',
-  textSecondary: '#9A9A9A',
+  black: '#0B0B0B',
+  bg: '#0B0B0B',
+  card: '#191919',
+  raised: '#222222',
+  hairline: '#2C2C2C',
+  border: '#2C2C2C',
+  surface: '#191919',
+  textPrimary: '#FFFFFF',
+  textSecondary: '#929292',
   textMuted: '#8A8A8A',
   ink: '#0A0A0A',
-  orange: '#FF6A24',
-  orangePressed: '#E85A17',
+  orange: '#F4773B',
+  orangePressed: '#DC6530',
   disabled: '#454447',
   disabledLabel: '#AFAEB1',
   disabledBg: '#454447',
@@ -40,13 +40,16 @@ export const palette = {
   balancePill: 'rgba(255,255,255,0.9)',
   balanceChip: 'rgba(255,255,255,0.88)',
   balanceTextSecondary: 'rgba(255,255,255,0.8)',
-  success: '#3FB97A',
-  successBg: 'rgba(63,185,122,0.12)',
+  success: '#82C99A',
+  successBg: 'rgba(130,201,154,0.12)',
   warning: '#F5C451',
   warningBg: 'rgba(245,196,81,0.12)',
-  error: '#F87171',
-  errorBg: 'rgba(248,113,113,0.12)',
+  error: '#E87979',
+  errorBg: 'rgba(232,121,121,0.12)',
   solana: '#9945FF',
+  /** Warm Ivory: the third brand colour. ~10% of the UI: selected states only, never body text blocks. */
+  ivory: '#F3EBDD',
+  ivoryTint: 'rgba(243,235,221,0.08)',
 } as const;
 
 export const avatarTints = [
@@ -74,20 +77,20 @@ export const brandColors = {
 
 /** Brand marks sampled from reference sheet. Retained until Phase 3 retheme. */
 export const brand = {
-  bladeUpper: '#0C0C0C',
-  bladeLower: '#141414',
+  bladeUpper: '#0B0B0B',
+  bladeLower: '#191919',
   triangle: '#FF6A24',
-  wordmark: '#F3F3F3',
+  wordmark: '#FFFFFF',
 } as const;
 
 export const colors = {
   ...palette,
 
-  bg: '#0C0C0C',
-  card: '#141414',
-  cardMuted: '#1E1E1E',
-  raised: '#1E1E1E',
-  hairline: '#262626',
+  bg: '#0B0B0B',
+  card: '#191919',
+  cardMuted: '#222222',
+  raised: '#222222',
+  hairline: '#2C2C2C',
   band: '#161A1E',
   chip: '#1E2022',
   navDisc: '#2A2C2E',
@@ -99,28 +102,28 @@ export const colors = {
   brandColors,
 
   text: {
-    primary: '#F3F3F3',
-    secondary: '#9A9A9A',
+    primary: '#FFFFFF',
+    secondary: '#929292',
     /** 3:1 only — placeholders, disabled labels. Never for content. */
     muted: '#8A8A8A',
-    onDark: '#F3F3F3',
-    onDarkSecondary: '#9A9A9A',
+    onDark: '#FFFFFF',
+    onDarkSecondary: '#929292',
     onDarkMuted: '#8A8A8A',
     ink: '#0A0A0A',
-    link: '#FF6A24',
-    danger: '#F87171',
-    accent: '#FF6A24',
+    link: '#F4773B',
+    danger: '#E87979',
+    accent: '#F4773B',
   },
 
   action: {
-    primary: '#FF6A24',
-    primaryPressed: '#E85A17',
+    primary: '#F4773B',
+    primaryPressed: '#DC6530',
     primaryDisabled: '#454447',
     onPrimary: '#0A0A0A',
     onPrimaryDisabled: '#AFAEB1',
-    secondary: '#1E1E1E',
-    secondaryPressed: '#262626',
-    onSecondary: '#F3F3F3',
+    secondary: '#222222',
+    secondaryPressed: '#2C2C2C',
+    onSecondary: '#FFFFFF',
   },
 
   /**
@@ -128,43 +131,55 @@ export const colors = {
    * accent: the brand status colour for dots, rings and fills only — never small text.
    */
   status: {
-    success: { fg: '#3FB97A', bg: 'rgba(63,185,122,0.12)', accent: '#3FB97A' },
+    success: { fg: '#82C99A', bg: 'rgba(130,201,154,0.12)', accent: '#82C99A' },
     warning: { fg: '#F5C451', bg: 'rgba(245,196,81,0.12)', accent: '#F5C451' },
-    error: { fg: '#F87171', bg: 'rgba(248,113,113,0.12)', accent: '#F87171' },
-    neutral: { fg: '#9A9A9A', bg: '#1E1E1E', accent: '#9A9A9A' },
+    error: { fg: '#E87979', bg: 'rgba(232,121,121,0.12)', accent: '#E87979' },
+    neutral: { fg: '#929292', bg: '#222222', accent: '#929292' },
   },
 
   nav: {
-    bg: '#0C0C0C',
-    active: '#F3F3F3',
+    bg: '#0B0B0B',
+    active: '#FFFFFF',
     /** textSecondary, not textMuted: tab labels/icons are content. */
     inactive: '#8A8A8A',
-    indicator: '#FF6A24',
-    activeBg: '#FFFFFF',
+    indicator: '#F4773B',
+    activeBg: '#F3EBDD',
     disc: '#2A2C2E',
     onActiveDisc: '#0A0A0A',
-    onDisc: '#F3F3F3',
+    onDisc: '#FFFFFF',
   },
 
   dark: {
-    surface: '#141414',
-    raised: '#1E1E1E',
-    hairline: '#262626',
+    surface: '#191919',
+    raised: '#222222',
+    hairline: '#2C2C2C',
     watermark: 'rgba(255,255,255,0.05)',
   },
 
   scanner: {
-    backdrop: '#0C0C0C',
-    frame: '#FF6A24',
-    line: '#FF6A24',
+    backdrop: '#0B0B0B',
+    frame: '#F4773B',
+    line: '#F4773B',
     lineOpacity: 0.6,
-    veil: 'rgba(12,12,12,0.72)',
+    veil: 'rgba(11,11,11,0.72)',
     chip: 'rgba(255,255,255,0.14)',
     torch: 'rgba(255,255,240,0.16)',
   },
 
+  /**
+   * Selection (Warm Ivory). Orange means "do it" (the primary action); ivory means "this one is chosen".
+   * fg/border on dark surfaces are 13:1+; onSolid is ink on an ivory fill (16:1).
+   */
+  selected: {
+    fg: '#F3EBDD',
+    border: '#F3EBDD',
+    bg: 'rgba(243,235,221,0.08)',
+    solid: '#F3EBDD',
+    onSolid: '#0A0A0A',
+  },
+
   overlay: 'rgba(0,0,0,0.6)',
-  pressedRow: '#1E1E1E',
+  pressedRow: '#222222',
   avatarDisc: '#232323',
   qr: {
     bg: '#FFFFFF',
