@@ -58,7 +58,7 @@ export function PayingDots({ size = 180, collapsing = false }: Props) {
   }, [collapsing, collapse, reduce]);
 
   const spinStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${rotation.value * 360}deg` }],
+    transform: [{ rotate: `${rotation.get() * 360}deg` }],
   }));
 
   const center = size / 2;
@@ -101,15 +101,15 @@ function AnimatedDot({
   collapse: SharedValue<number>;
 }) {
   const anim = useAnimatedStyle(() => {
-    const currentRadius = interpolate(collapse.value, [0, 1], [baseRadius, 0]);
-    const opacity = interpolate(collapse.value, [0, 0.8, 1], [1, 0.5, 0]);
+    const currentRadius = interpolate(collapse.get(), [0, 1], [baseRadius, 0]);
+    const opacity = interpolate(collapse.get(), [0, 0.8, 1], [1, 0.5, 0]);
     const x = center + currentRadius * Math.cos(rad) - dotSize / 2;
     const y = center + currentRadius * Math.sin(rad) - dotSize / 2;
     return {
       left: x,
       top: y,
       opacity,
-      transform: [{ scale: interpolate(collapse.value, [0, 1], [1, 0.2]) }],
+      transform: [{ scale: interpolate(collapse.get(), [0, 1], [1, 0.2]) }],
     };
   });
 

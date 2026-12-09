@@ -113,21 +113,21 @@ export function PaidMotion({
   }, [reduce, discScale, ringScale, ringOpacity, checkOffset, detailsY, detailsOpacity]);
 
   const discAnim = useAnimatedStyle(() => ({
-    transform: [{ scale: discScale.value }],
+    transform: [{ scale: discScale.get() }],
   }));
 
   const ringAnim = useAnimatedStyle(() => ({
-    transform: [{ scale: ringScale.value }],
-    opacity: ringOpacity.value,
+    transform: [{ scale: ringScale.get() }],
+    opacity: ringOpacity.get(),
   }));
 
   const pathProps = useAnimatedProps(() => ({
-    strokeDashoffset: checkOffset.value,
+    strokeDashoffset: checkOffset.get(),
   }));
 
   const detailsAnim = useAnimatedStyle(() => ({
-    transform: [{ translateY: detailsY.value }],
-    opacity: detailsOpacity.value,
+    transform: [{ translateY: detailsY.get() }],
+    opacity: detailsOpacity.get(),
   }));
 
   const handleShare = async () => {

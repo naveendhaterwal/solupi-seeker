@@ -12,9 +12,9 @@ export function LoadingSkeleton({ rows = 3 }: { rows?: number }) {
   const reduce = useReducedMotion();
   const o = useSharedValue(1);
   useEffect(() => {
-    if (!reduce) o.value = withRepeat(withTiming(0.45, { duration: 800 }), -1, true);
+    if (!reduce) o.set(withRepeat(withTiming(0.45, { duration: 800 }), -1, true));
   }, [o, reduce]);
-  const anim = useAnimatedStyle(() => ({ opacity: o.value }));
+  const anim = useAnimatedStyle(() => ({ opacity: o.get() }));
 
   return (
     <Animated.View style={[styles.wrap, anim]} accessibilityLabel="Loading" accessibilityRole="progressbar">

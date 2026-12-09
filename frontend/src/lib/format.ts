@@ -19,6 +19,12 @@ export function formatInrPrice(price: number): string {
     : `₹${price.toLocaleString('en-IN', { maximumSignificantDigits: 4 })}`;
 }
 
+/** "1 SOL = ₹5,618.40": the rate a payment is charged at, one format for Confirm and Approve. */
+export function formatRate(symbol: string, inrPerToken: number): string {
+  const price = formatInrPrice(inrPerToken);
+  return price === '—' ? '—' : `1 ${symbol} = ${price}`;
+}
+
 /** Formats an integer or float with Indian comma grouping without the currency symbol. */
 export function formatNumber(value: number) {
   return inr.format(value);

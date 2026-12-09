@@ -87,8 +87,8 @@ export function BottomSheet({ visible, onClose, title, children }: Props) {
       }
     });
 
-  const sheetAnim = useAnimatedStyle(() => ({ transform: [{ translateY: ty.value }] }));
-  const scrimAnim = useAnimatedStyle(() => ({ opacity: interpolate(ty.value, [0, height * 0.5], [1, 0], Extrapolation.CLAMP) }));
+  const sheetAnim = useAnimatedStyle(() => ({ transform: [{ translateY: ty.get() }] }));
+  const scrimAnim = useAnimatedStyle(() => ({ opacity: interpolate(ty.get(), [0, height * 0.5], [1, 0], Extrapolation.CLAMP) }));
 
   const bottomInset = Math.max(insets.bottom, extraBottom, space.md);
 

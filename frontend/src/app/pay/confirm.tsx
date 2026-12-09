@@ -8,7 +8,7 @@ import { DEVNET_USDC_MINT, SOL_MINT } from '@/wallet/tokens';
 import { Avatar, BottomSheet, Button, Icon, Screen, SpendGuardRow, Text, Touchable } from '@/components';
 import { Swap } from '@/components/motion/Swap';
 import { formatDate } from '@/lib/dates';
-import { calculateFeeInr, floorTokenAmount, formatINR, inrToUsdc, formatTokenAmount, tokenDisplayDigits } from '@/lib/format';
+import { calculateFeeInr, floorTokenAmount, formatINR, formatRate, inrToUsdc, formatTokenAmount, tokenDisplayDigits } from '@/lib/format';
 import { resolvePartyVisual } from '@/lib/brands';
 import { logger } from '@/lib/remoteLogger';
 import { useAppState } from '@/state/AppState';
@@ -140,14 +140,29 @@ export default function ConfirmScreen() {
     ? `${formatINR(pastTx.amountInr)} paid on ${formatDate(pastTx.at)}`
     : null;
 
-  // Create payment on mount or when token changes
+  // Create the payment (the server quote) on mount and when the token changes.
+  // The answer belongs to the screen, not to one effect run: an effect re-run while the request is in flight
+  // used to throw the answer away, and creatingRef then blocked a new request, so the button waited forever.
+  const aliveRef = useRef(true);
   useEffect(() => {
-    let mounted = true;
-    if (!draft || !draftParty || !draft.amountInr) return;
-    if (draft.payment && matchesToken(draft.payment, token)) return;
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+  const tokenRef = useRef(token);
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
+  // Bumped when an answer arrives for a token the user has since left, so the current token gets its own request.
+  const [staleAnswers, setStaleAnswers] = useState(0);
+  const hasQuote = Boolean(draft?.payment && matchesToken(draft.payment, token));
+  useEffect(() => {
+    if (!draft || !draftParty || !draft.amountInr || hasQuote) return;
     if (creatingRef.current) return;
     creatingRef.current = true;
     setLoading(true);
+    const requested = token;
 
     const walletAddress = wallet.address || '11111111111111111111111111111111';
     createPayment({
@@ -155,30 +170,30 @@ export default function ConfirmScreen() {
       merchantUpi: draftParty.upiId,
       inrAmount: draft.amountInr,
       walletAddress,
-      payToken: payKind(token),
-      payMint: payKind(token) === 'SPL' ? token : undefined,
+      payToken: payKind(requested),
+      payMint: payKind(requested) === 'SPL' ? requested : undefined,
     })
       .then((p) => {
-        if (mounted) {
-          // A light tick when the price locks, so the countdown starting is felt, not just seen.
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-          setQuotedAt((m) => ({ ...m, [p.paymentId]: Date.now() }));
-          setNow(Date.now());
-          dispatch({ type: 'setPayment', payment: p });
+        if (!aliveRef.current) return;
+        if (tokenRef.current !== requested) {
+          cancelPayment(p.paymentId).catch(() => {});
+          setStaleAnswers((n) => n + 1);
+          return;
         }
+        // A light tick when the price locks, so the countdown starting is felt, not just seen.
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        setQuotedAt((m) => ({ ...m, [p.paymentId]: Date.now() }));
+        setNow(Date.now());
+        dispatch({ type: 'setPayment', payment: p });
       })
       .catch((err) => {
         logger.warn('Confirm', 'createPayment on mount failed, will retry on pay', { error: String(err) });
       })
       .finally(() => {
-        if (mounted) setLoading(false);
         creatingRef.current = false;
+        if (aliveRef.current) setLoading(false);
       });
-
-    return () => {
-      mounted = false;
-    };
-  }, [draft, draftParty, wallet.address, dispatch, token]);
+  }, [draft, draftParty, wallet.address, dispatch, token, hasQuote, staleAnswers]);
 
   // Guard: if no draft or no amount, return to /pay/to
   if (!draft || !draftParty || !draft.amountInr) {
@@ -275,8 +290,8 @@ export default function ConfirmScreen() {
             label={blocked || notEnough ? 'Pick another token' : loading ? 'Preparing quote...' : quoteExpired ? 'Refresh price' : `Pay ${totalTokenAmount} ${symbol}`}
             commit
             onPress={handlePay}
-            // "Pick another token" is an action, so it keeps the primary look; only a loading quote looks disabled.
-            disabled={loading}
+            // "Pick another token" is an action that needs no quote, so it works while one loads; Pay waits for the quote.
+            disabled={loading && !(blocked || notEnough)}
             accessibilityLabel={
               blocked
                 ? `Spend Guard blocked ${symbol}. Pick another token`
@@ -446,11 +461,7 @@ export default function ConfirmScreen() {
             {token === 'USDC' ? 'Rate' : 'Effective rate'}
           </Text>
           <Text variant="bodyMedium" color={colors.text.primary}>
-            {token === 'USDC'
-              ? `1 USDC = ₹${effectiveRate.toFixed(2)}`
-              : token === 'SOL'
-                ? solRate > 0 ? `1 SOL = ₹${solRate.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'
-                : splRate > 0 ? `1 ${symbol} = ₹${splRate.toLocaleString('en-IN', { maximumSignificantDigits: 4 })}` : '—'}
+            {formatRate(symbol, token === 'USDC' ? effectiveRate : token === 'SOL' ? solRate : splRate)}
           </Text>
         </View>
 

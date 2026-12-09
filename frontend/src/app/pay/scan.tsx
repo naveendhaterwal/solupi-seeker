@@ -141,6 +141,12 @@ export default function ScanScreen() {
                 <Text variant="bodyMedium" tone="onDark" align="center">
                   {permission && !permission.canAskAgain ? 'Camera access is off' : 'Allow camera to scan'}
                 </Text>
+                {/* Say why before asking: the camera only reads the shop's QR. */}
+                <Text variant="caption" tone="onDarkSecondary" align="center" style={styles.permissionWhy}>
+                  {permission && !permission.canAskAgain
+                    ? 'Turn it on in Settings to scan, or upload a photo of the QR below.'
+                    : 'SolUPI uses the camera only to read the shop’s UPI QR. Nothing is recorded.'}
+                </Text>
                 <Button
                   label={permission && !permission.canAskAgain ? 'Open settings' : 'Allow camera'}
                   kind="secondary"
@@ -229,6 +235,7 @@ const styles = StyleSheet.create({
   content: { alignItems: 'center', gap: space.lg, paddingBottom: space.md },
   finder: { marginTop: space.lg },
   hint: { paddingHorizontal: space.lg },
+  permissionWhy: { maxWidth: 280 },
   permission: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.lg, backgroundColor: colors.scanner.backdrop },
   flex: { flex: 1 },
   segmented: {

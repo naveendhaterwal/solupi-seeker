@@ -34,7 +34,7 @@ export default function StateScreen() {
           tone="success"
           icon="checkCircle"
           title="Your Solana wallet is ready"
-          body="It's connected on Solana devnet. Tap Get test funds in Wallet for free test SOL, USDC and tokens, then pay any UPI QR."
+          body="Tap Get test funds in Wallet for free test SOL, USDC and tokens, then pay any UPI QR."
           primary={{
             label: 'Continue',
             icon: 'forward',
@@ -43,7 +43,12 @@ export default function StateScreen() {
               router.replace('/home');
             },
           }}
-        />
+        >
+          {/* The network is a fact the user must not miss before paying: its own row, not a clause in the body. */}
+          <Card>
+            <DetailRow label="Network" value="Solana devnet" sub="Test money only. No real funds move." />
+          </Card>
+        </StateView>
       )}
 
       {kind === 'invalid-qr' && (

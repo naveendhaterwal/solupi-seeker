@@ -27,6 +27,9 @@ type Props = {
   solAmount?: string;
   /** Overrides "You pay" for token payments, e.g. "5.025 BONK (test)". */
   payLabel?: string;
+  /** The locked rate, e.g. "1 SOL = ₹5,618.40", and SolUPI's fee: what the user agrees to, on the sheet they agree on. */
+  rate: string;
+  feeInr: number;
 };
 
 /**
@@ -51,6 +54,8 @@ export function WalletApprovalSheet({
   payToken = 'USDC',
   solAmount,
   payLabel,
+  rate,
+  feeInr,
 }: Props) {
   const problem = blocker ?? error ?? null;
   const payAmountStr = payLabel
@@ -67,10 +72,13 @@ export function WalletApprovalSheet({
         <Text tone="secondary" align="center">to {merchantName}</Text>
       </View>
       <View>
+        {/* ₹ above, then token, rate and fee, then chain detail last (rule 5). */}
         <DetailRow label="You pay" value={payAmountStr} emphasis />
+        <DetailRow label="Rate" value={rate} />
+        <DetailRow label="SolUPI fee" value={formatINR(feeInr)} sub="Included in what you pay" />
         <Divider />
-        <DetailRow label="From" value={`${demo ? 'Demo wallet' : 'Your wallet'}, ${shortAddress(from)}`} />
         <DetailRow label="Network" value={`Solana ${network}`} />
+        <DetailRow label="From" value={`${demo ? 'Demo wallet' : 'Your wallet'}, ${shortAddress(from)}`} />
       </View>
       {problem ? (
         <Text variant="caption" color={colors.status.error.fg} align="center" accessibilityLiveRegion="polite">{problem}</Text>

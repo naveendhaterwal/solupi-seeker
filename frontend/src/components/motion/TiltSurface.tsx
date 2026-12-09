@@ -24,17 +24,17 @@ export function TiltSurface({ children, style }: Props) {
     if (reduce) return;
     const nx = Math.max(-1, Math.min(1, (x / size.w) * 2 - 1));
     const ny = Math.max(-1, Math.min(1, (y / size.h) * 2 - 1));
-    ry.value = withSpring(nx * MAX_TILT, motion.spring.follow);
-    rx.value = withSpring(-ny * MAX_TILT, motion.spring.follow);
+    ry.set(withSpring(nx * MAX_TILT, motion.spring.follow));
+    rx.set(withSpring(-ny * MAX_TILT, motion.spring.follow));
   };
   const rest = () => {
-    rx.value = withSpring(0, motion.spring.settle);
-    ry.value = withSpring(0, motion.spring.settle);
+    rx.set(withSpring(0, motion.spring.settle));
+    ry.set(withSpring(0, motion.spring.settle));
   };
   const fromTouch = (e: GestureResponderEvent) => lean(e.nativeEvent.locationX, e.nativeEvent.locationY);
 
   const anim = useAnimatedStyle(() => ({
-    transform: [{ perspective: PERSPECTIVE }, { rotateX: `${rx.value}deg` }, { rotateY: `${ry.value}deg` }],
+    transform: [{ perspective: PERSPECTIVE }, { rotateX: `${rx.get()}deg` }, { rotateY: `${ry.get()}deg` }],
   }));
 
   // Mouse support for the web build (pointer events), touch everywhere else.

@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { formatINR, formatInrPrice, formatTokenDisplay, tokenDisplayDigits } from '../format';
+import { formatINR, formatInrPrice, formatRate, formatTokenDisplay, tokenDisplayDigits } from '../format';
 
 // Money on receipts and pay screens reads as people say it: whole rupees without ".00",
 // big token amounts with 2 decimals, small ones with enough digits to mean something.
@@ -21,5 +21,12 @@ assert.strictEqual(formatTokenDisplay(NaN), '0');
 assert.strictEqual(formatInrPrice(5618.396), '₹5,618.40');
 assert.strictEqual(formatInrPrice(0.000176842), '₹0.0001768');
 assert.strictEqual(formatInrPrice(0), '—');
+
+// One rate format for Confirm and Approve; no price means no made-up rate.
+assert.strictEqual(formatRate('SOL', 5618.396), '1 SOL = ₹5,618.40');
+assert.strictEqual(formatRate('USDC', 88.5), '1 USDC = ₹88.50');
+assert.strictEqual(formatRate('BONK', 0.000176842), '1 BONK = ₹0.0001768');
+assert.strictEqual(formatRate('SOL', 0), '—');
+assert.strictEqual(formatRate('SOL', Infinity), '—');
 
 console.log('format tests passed');

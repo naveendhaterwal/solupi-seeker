@@ -33,7 +33,7 @@ export default function SplashScreen() {
     router.replace(signedIn ? '/home' : '/onboarding');
   }, [minTimePassed, restoring, signedIn, dispatch]);
 
-  const bar = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
+  const bar = useAnimatedStyle(() => ({ width: `${progress.get() * 100}%` }));
 
   return (
     <View style={styles.root} accessibilityLabel="SolUPI. Scan, pay, done. Loading">

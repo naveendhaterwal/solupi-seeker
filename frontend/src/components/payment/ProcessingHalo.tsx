@@ -25,13 +25,13 @@ export function ProcessingHalo({ size = 220, progress, center, disc: discTone = 
   const shown = useSharedValue(progress);
 
   useEffect(() => {
-    if (!reduce) spin.value = withRepeat(withTiming(1, { duration: 3200, easing: Easing.linear }), -1, false);
+    if (!reduce) spin.set(withRepeat(withTiming(1, { duration: 3200, easing: Easing.linear }), -1, false));
   }, [spin, reduce]);
   useEffect(() => {
-    shown.value = withTiming(progress, { duration: 600 });
+    shown.set(withTiming(progress, { duration: 600 }));
   }, [progress, shown]);
 
-  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value * 360}deg` }] }));
+  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.get() * 360}deg` }] }));
 
   const r = size / 2 - 6;
   const c = 2 * Math.PI * r;

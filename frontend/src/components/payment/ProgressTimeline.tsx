@@ -52,13 +52,13 @@ function Node({ state }: { state: StepState }) {
   const pulse = useSharedValue(1);
   useEffect(() => {
     if (state === 'active' && !reduce) {
-      pulse.value = withRepeat(withTiming(0.35, { duration: 700 }), -1, true);
+      pulse.set(withRepeat(withTiming(0.35, { duration: 700 }), -1, true));
     } else {
       cancelAnimation(pulse);
-      pulse.value = 1;
+      pulse.set(1);
     }
   }, [state, reduce, pulse]);
-  const halo = useAnimatedStyle(() => ({ opacity: 1 - pulse.value + 0.2, transform: [{ scale: 1.5 - pulse.value * 0.3 }] }));
+  const halo = useAnimatedStyle(() => ({ opacity: 1 - pulse.get() + 0.2, transform: [{ scale: 1.5 - pulse.get() * 0.3 }] }));
 
   if (state === 'done') {
     return (

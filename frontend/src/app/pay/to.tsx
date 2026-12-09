@@ -5,7 +5,7 @@ import { scanFromURLAsync } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { Avatar, BottomSheet, Icon, Screen, Text, Touchable } from '@/components';
 import { parties, type Party } from '@/data/mock';
-import { floorTokenAmount, formatFallbackName, getInitials } from '@/lib/format';
+import { floorTokenAmount, formatFallbackName, formatINR, getInitials } from '@/lib/format';
 import { resolvePartyVisual } from '@/lib/brands';
 import { isValidUpiId, parseUpiQr, resolveMerchantFromUpiQr } from '@/services/upi';
 import { useAppState } from '@/state/AppState';
@@ -155,7 +155,8 @@ export default function PayToScreen() {
           <Icon name="back" size={24} color={colors.text.primary} />
         </Touchable>
         <Text variant="title" color={colors.text.primary} style={styles.headerTitle}>
-          {`Pay ₹${amountNum}`}
+          {/* No "Pay ₹0": until there is an amount, the title is just who you're paying. */}
+          {amountNum > 0 ? `Pay ${formatINR(amountNum)}` : 'Pay to'}
         </Text>
       </View>
 

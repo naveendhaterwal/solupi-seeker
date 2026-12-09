@@ -21,7 +21,8 @@ import { useShake } from '@/components/motion/useShake';
 import { NETWORK, NETWORK_FEE_SOL } from '@/data/mock';
 import { explorerTxUrl, openExplorer } from '@/lib/explorer';
 import { buildSend, connection, toBaseUnits } from '@/wallet/solana';
-import { formatINR } from '@/lib/format';
+import { floorTokenAmount, formatINR } from '@/lib/format';
+import { useTokens } from '@/wallet';
 import { useAppState } from '@/state/AppState';
 import { colors, fonts, inputReset, layout, logos, radius, space, type } from '@/theme';
 
@@ -33,6 +34,8 @@ const TOKENS = [
 
 const isAddress = (v: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v.trim());
 const NOTE_MAX = 50;
+// The Max pill is 32pt tall; the slop takes its touch target past 44pt (rule 10).
+const MAX_SLOP = { top: space.xs, bottom: space.xs, left: space.xs, right: space.xs };
 const short = (v: string) => (v.length > 20 ? `${v.slice(0, 6)}…${v.slice(-4)}` : v);
 
 export default function SendScreen() {
@@ -48,9 +51,15 @@ export default function SendScreen() {
   const [sendError, setSendError] = useState<string | null>(null);
 
   const available = token === 'USDC' ? usdc : Math.max(0, sol - NETWORK_FEE_SOL);
+  const digits = token === 'USDC' ? 2 : 4;
+  // Floor, never round: Max must not put in more than the wallet holds (0.04996 SOL rounded is 0.0500, which fails).
+  const maxAmount = (Math.floor(available * 10 ** digits + 1e-9) / 10 ** digits).toFixed(digits);
   const value = Number(amount) || 0;
-  // ₹ is shown for USDC only: the app has no live SOL price, so it doesn't invent one.
-  const inr = token === 'USDC' && rate > 0 ? value * rate : null;
+  // ₹ from real prices only: the USDC rate, or CoinGecko's live SOL price. No price, no ₹ line.
+  const { tokens } = useTokens();
+  const solInr = tokens.find((t) => t.symbol === 'SOL')?.inrPrice ?? 0;
+  const unitInr = token === 'USDC' ? rate : solInr;
+  const inr = unitInr > 0 ? value * unitInr : null;
   const validTo = isAddress(to);
   const over = value > available;
   const ready = validTo && value > 0 && !over;
@@ -179,13 +188,13 @@ export default function SendScreen() {
               accessibilityLabelledBy="amountLabel"
               style={styles.amountInput}
             />
-            <Touchable onPress={() => setAmount(available.toFixed(token === 'USDC' ? 2 : 4))} accessibilityLabel="Use maximum amount" style={styles.max}>
+            <Touchable onPress={() => setAmount(maxAmount)} hitSlop={MAX_SLOP} accessibilityRole="button" accessibilityLabel={`Use maximum, ${maxAmount} ${token}`} style={styles.max}>
               <Text variant="captionMedium">Max</Text>
             </Touchable>
           </Animated.View>
           <View style={styles.amountMeta}>
             <Text variant="caption" color={over ? colors.status.error.fg : colors.text.secondary}>
-              {over ? 'More than your available balance' : `Available: ${available.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: token === 'USDC' ? 2 : 4 })} ${token}`}
+              {over ? 'More than your available balance' : `Available: ${floorTokenAmount(available, digits)} ${token}`}
             </Text>
             {value > 0 && inr !== null && <Text variant="caption" tone="secondary">≈ {formatINR(Math.round(inr))}</Text>}
           </View>
@@ -209,7 +218,9 @@ export default function SendScreen() {
         </View>
 
         <Card tone="muted" padded={false} style={styles.fee}>
-          <DetailRow label="Network fee (est.)" value={`${NETWORK_FEE_SOL.toFixed(6)} SOL`} />
+          {/* The network is stated before review, next to the fee it charges. */}
+          <DetailRow label="Network" value={`Solana ${NETWORK.toLowerCase()}`} />
+          <DetailRow label="Network fee (est.)" value={`${NETWORK_FEE_SOL.toFixed(6)} SOL`} sub={token === 'SOL' ? 'Kept back from Max' : 'Paid in SOL'} />
         </Card>
         {sendError ? (
           <Text variant="caption" color={colors.status.error.fg} align="center">
@@ -272,7 +283,8 @@ const styles = StyleSheet.create({
   },
   tokenLogo: { width: 26, height: 26 },
   amountInput: { flex: 1, minWidth: 0, ...type.amountL, color: colors.text.primary, paddingVertical: space.xs, ...inputReset },
-  max: { paddingHorizontal: space.sm, minHeight: 32, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.status.success.bg },
+  // Neutral like the token pill: green means a status (success), and Max isn't one.
+  max: { paddingHorizontal: space.sm, minHeight: 32, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.cardMuted },
   amountMeta: { flexDirection: 'row', justifyContent: 'space-between' },
   fee: { paddingHorizontal: space.md, paddingVertical: space.xs },
   sep: { paddingVertical: space.xs },

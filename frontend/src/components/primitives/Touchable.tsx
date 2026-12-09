@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { colors, motion } from '@/theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -21,10 +21,14 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
  * Uses Reanimated 4 CSS transitions: the pressed state flips a style value and
  * the transition runs natively on the UI thread. No per-instance shared values
  * or worklets, so a screen with 100 rows costs nothing until one is touched.
- * Press-in is quick (80ms); release is slower and springy-feeling (250ms bounce).
+ * Press and release both take 150ms, ease-out, no overshoot: a press has no momentum to carry, so nothing
+ * bounces (emil animate-expo: press feedback 100–150ms, bounce only after a flick). With reduce motion on,
+ * scale and plunk become an opacity dip, so the press is still seen without anything moving.
  */
 export function Touchable({ children, style, feedback = 'scale', disabled, hitSlop = 4, onPressIn, onPressOut, ...rest }: Props) {
   const [pressed, setPressed] = useState(false);
+  const reduced = useReducedMotion();
+  const kind: Feedback = reduced && (feedback === 'scale' || feedback === 'plunk') ? 'opacity' : feedback;
 
   const handleIn = (e: GestureResponderEvent) => {
     setPressed(true);
@@ -36,13 +40,13 @@ export function Touchable({ children, style, feedback = 'scale', disabled, hitSl
   };
 
   const fx =
-    feedback === 'scale'
+    kind === 'scale'
       ? { transform: [{ scale: pressed ? motion.scale.press : 1 }], transitionProperty: 'transform' as const }
-      : feedback === 'plunk'
+      : kind === 'plunk'
         ? { transform: [{ translateY: pressed ? motion.distance.plunk : 0 }], transitionProperty: 'transform' as const }
-        : feedback === 'opacity'
+        : kind === 'opacity'
           ? { opacity: pressed ? 0.55 : 1, transitionProperty: 'opacity' as const }
-          : feedback === 'highlight'
+          : kind === 'highlight'
             ? { backgroundColor: pressed ? colors.raised : 'transparent', transitionProperty: 'backgroundColor' as const }
             : null;
 
@@ -59,9 +63,8 @@ export function Touchable({ children, style, feedback = 'scale', disabled, hitSl
         style,
         fx,
         fx && {
-          transitionDuration: pressed ? motion.duration.quick : motion.duration.fast,
-          // A plunk rises back with no overshoot: a pressed key doesn't bounce.
-          transitionTimingFunction: pressed || feedback === 'plunk' ? motion.css.smoothOut : motion.css.bounce,
+          transitionDuration: motion.duration.quick,
+          transitionTimingFunction: motion.css.smoothOut,
         },
       ]}
     >

@@ -19,18 +19,20 @@ export function useShake() {
     try {
       requestAnimationFrame(() => {
         try {
-          x.value = withSequence(
-            withTiming(-motion.distance.small, LONG),
-            withTiming(motion.distance.small, SHORT),
-            withTiming(-motion.distance.micro, SHORT),
-            withTiming(motion.distance.micro, SHORT),
-            withTiming(0, LONG),
+          x.set(
+            withSequence(
+              withTiming(-motion.distance.small, LONG),
+              withTiming(motion.distance.small, SHORT),
+              withTiming(-motion.distance.micro, SHORT),
+              withTiming(motion.distance.micro, SHORT),
+              withTiming(0, LONG),
+            ),
           );
         } catch {}
       });
     } catch {}
   }, [reduce, x]);
 
-  const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
   return { style, shake };
 }

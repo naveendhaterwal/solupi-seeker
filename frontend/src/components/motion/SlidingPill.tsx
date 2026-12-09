@@ -31,15 +31,15 @@ export function SlidingPill({ index, slotWidth, gap = 0, offset = 0, width, top,
   const ready = useSharedValue(slotWidth > 0);
 
   useEffect(() => {
-    if (!ready.value) {
-      x.value = target;
-      ready.value = slotWidth > 0;
+    if (!ready.get()) {
+      x.set(target);
+      ready.set(slotWidth > 0);
       return;
     }
-    x.value = withTiming(target, { duration: motion.duration.fast, easing: motion.ease.smoothOut });
+    x.set(withTiming(target, { duration: motion.duration.fast, easing: motion.ease.smoothOut }));
   }, [target, slotWidth, x, ready]);
 
-  const anim = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  const anim = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
   if (slotWidth <= 0) return null;
 
   const yStyle: ViewStyle = top !== undefined && height !== undefined

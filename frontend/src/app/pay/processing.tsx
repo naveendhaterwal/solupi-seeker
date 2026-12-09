@@ -14,7 +14,7 @@ import { useAppState } from '@/state/AppState';
 import { colors, space } from '@/theme';
 import { buildUsdcTransfer, connection, MIN_SOL_FOR_FEES } from '@/wallet';
 import { logger } from '@/lib/remoteLogger';
-import { formatINR, formatTokenDisplay } from '@/lib/format';
+import { calculateFeeInr, formatINR, formatRate, formatTokenDisplay } from '@/lib/format';
 import { findTestToken } from '@/wallet/testTokens';
 
 /** Stop polling here: the UPI leg has its own screen, and these need the user. */
@@ -153,6 +153,16 @@ export default function ProcessingScreen() {
   const paySymbol = splToken ? splToken.symbol : isSolPayment ? 'SOL' : 'USDC';
   const splAmount =
     splToken && payment.payTokenAmount ? formatTokenDisplay(Number(payment.payTokenAmount) / 10 ** splToken.decimals) : '';
+  // What one token cost in rupees, from the server's locked quote: (₹ + fee) / tokens charged. USDC uses the quoted rate directly.
+  const feeInr = payment.feeInr ?? calculateFeeInr(payment.inrAmount);
+  const tokensCharged = splToken && payment.payTokenAmount
+    ? Number(payment.payTokenAmount) / 10 ** splToken.decimals
+    : isSolPayment && (payment.solAmount || payment.transfer?.solAmount)
+      ? Number(payment.solAmount || payment.transfer?.solAmount) / 1e9
+      : 0;
+  const rateLabel = tokensCharged > 0
+    ? formatRate(paySymbol, (payment.inrAmount + feeInr) / tokensCharged)
+    : formatRate('USDC', payment.exchangeRate);
   const solNeeded = isSolPayment && (payment.solAmount || payment.transfer?.solAmount)
     ? Number(payment.solAmount || payment.transfer?.solAmount) / 1e9 + 0.00001
     : MIN_SOL_FOR_FEES;
@@ -245,6 +255,8 @@ export default function ProcessingScreen() {
         payToken={isSolPayment ? 'SOL' : 'USDC'}
         solAmount={payment.solAmount ?? payment.transfer?.solAmount}
         payLabel={splToken ? `${splAmount} ${splToken.symbol} (test)` : undefined}
+        rate={rateLabel}
+        feeInr={feeInr}
       />
 
       <CancelPaymentSheet
