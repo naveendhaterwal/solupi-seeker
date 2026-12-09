@@ -1,6 +1,6 @@
 {
   "name": "solupi",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "main": "entrypoint.js",
   "dependencies": {
     "@expo-google-fonts/sora": "^0.4.2",
