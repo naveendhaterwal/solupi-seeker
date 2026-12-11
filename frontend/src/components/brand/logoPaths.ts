@@ -1,16 +1,18 @@
 /**
  * SolUPI logo geometry. Generated once, then frozen:
- *  - the mark was traced from the brand reference (two opposed blades + play triangle)
+ *  - the mark (see markPaths) is plain geometry, not a trace
  *  - the wordmark is Sora Bold outlined to paths (tracking -30) so it never
  *    depends on a runtime font.
  * Do not edit by hand; regenerate from scripts/logo (norm.js, wordmark.js) if the mark changes.
  */
+/**
+ * The mark (12 Dec 2026): an S from two half-stadiums split by one 45° diagonal, point-symmetric,
+ * with a thin gap along the cut. Built on a 100-unit grid; `box` is its tight bounds.
+ */
 export const markPaths = {
-  width: 508,
-  height: 474,
-  upper: "M 260 0 L 488 0 Q 508 0 497 14 L 406 128 Q 394 143 374 143 L 246 143 C 218 143 202 158 201 184 L 196 282 C 132 258 72 216 72 164 C 72 106 174 0 260 0 Z",
-  lower: "M 137 336 L 278 336 C 294 336 304 329 312 316 L 370 219 C 430 238 460 268 460 302 C 460 370 408 474 296 474 L 22 474 Q 0 474 13 458 L 108 350 Q 118 336 137 336 Z",
-  triangle: "M 226 180 L 226 282 L 316 231 Z",
+  box: '17 17 66 66',
+  upper: 'M41.61 17.51H81.51L43.91 55.11H41.61A18.8 18.8 0 0 1 41.61 17.51Z',
+  lower: 'M58.39 82.49H18.49L56.09 44.89H58.39A18.8 18.8 0 0 1 58.39 82.49Z',
 } as const;
 
 export const wordmarkPaths = {

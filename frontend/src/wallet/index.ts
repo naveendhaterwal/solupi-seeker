@@ -8,3 +8,4 @@ export type { WalletService, WalletStatus, WalletUser } from './types';
 export { WalletError } from './types';
 export { payableTokens, defaultPayKey, estimateTokensOwed, payKeyFor, type PayToken } from './payable';
 export { useTestFunds, type TestFundsResult } from './useTestFunds';
+export { useSeeker } from './useSeeker';

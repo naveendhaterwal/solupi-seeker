@@ -6,12 +6,12 @@ import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SolanaGlyph, SolUPILogo, Text } from '@/components';
 import { useAppState } from '@/state/AppState';
-import { colors, motion, radius, space } from '@/theme';
+import { colors, layout, motion, radius, space } from '@/theme';
 
 /** Shortest the brand moment shows; routing waits longer only while the wallet restores (apple-design: never make people wait for decoration). */
 const SPLASH_MS = motion.duration.verySlow;
 
-/** Brand moment: logo, promise, a quiet progress hairline, then sign-in or Home. */
+/** Brand moment: the mark and a quiet progress hairline, then sign-in or Home. */
 export default function SplashScreen() {
   const { wallet, dispatch } = useAppState();
   const [minTimePassed, setMinTimePassed] = useState(false);
@@ -38,14 +38,13 @@ export default function SplashScreen() {
   const bar = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
 
   return (
-    <View style={styles.root} accessibilityLabel="SolUPI. Scan, pay, done. Loading">
+    <View style={styles.root} accessibilityLabel="SolUPI. Loading">
       <StatusBar style="light" />
 
       <Animated.View entering={FadeIn.duration(motion.duration.verySlow)} style={[styles.center, { paddingTop: insets.top }]}>
-        <SolUPILogo layout="vertical" size={120} showTrademark />
-        <Text variant="caption" tone="secondary" align="center" style={styles.tagline}>
-          Scan, pay, done.
-        </Text>
+        {/* Mark only, the same size as Android's native splash icon, so the hand-off is seamless:
+            one logo on screen, never mark + wordmark repeating the S. */}
+        <SolUPILogo variant="mark" size={layout.splashMark} />
         <View style={styles.track} accessibilityRole="progressbar">
           <Animated.View style={[styles.fill, bar]} />
         </View>
@@ -62,7 +61,6 @@ export default function SplashScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl, marginBottom: '34%' },
-  tagline: { letterSpacing: 4, lineHeight: 24 },
   track: { width: 96, height: 2, borderRadius: radius.pill, backgroundColor: colors.hairline, overflow: 'hidden' },
   fill: { width: '100%', height: '100%', backgroundColor: colors.action.primary, transformOrigin: 'left' },
   powered: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs },

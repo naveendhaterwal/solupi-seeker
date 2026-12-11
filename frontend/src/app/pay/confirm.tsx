@@ -3,7 +3,7 @@ import { Image, StyleSheet, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { cancelPayment, createPayment, type Payment } from '@/api/payments';
-import { getGuard, getSgt, type GuardResult } from '@/api/market';
+import { getGuard, type GuardResult } from '@/api/market';
 import { DEVNET_USDC_MINT, SOL_MINT } from '@/wallet/tokens';
 import { Avatar, BottomSheet, Button, Icon, Screen, SpendGuardRow, Text, Touchable } from '@/components';
 import { Swap } from '@/components/motion/Swap';
@@ -12,7 +12,7 @@ import { calculateFeeInr, floorTokenAmount, formatINR, formatRate, inrToUsdc, fo
 import { resolvePartyVisual } from '@/lib/brands';
 import { logger } from '@/lib/remoteLogger';
 import { useAppState } from '@/state/AppState';
-import { useTokens } from '@/wallet';
+import { useSeeker, useTokens } from '@/wallet';
 import { findTestToken } from '@/wallet/testTokens';
 import { colors, fonts, layout, radius, space, tokenLogos } from '@/theme';
 
@@ -40,9 +40,12 @@ export default function ConfirmScreen() {
   const [now, setNow] = useState(() => Date.now());
   // Keyed by the request it answers, so a stale answer never shows and "checking" needs no extra state.
   const [guardAnswer, setGuardAnswer] = useState<{ key: string; result: GuardResult | null } | null>(null);
-  const [hasSgt, setHasSgt] = useState(false);
-  // SKR is the Seeker token: the desk charges it no swap fee.
+  // Seeker perks, both decided by the server: SKR (the Seeker token) pays no swap fee, and neither does
+  // any token from a wallet holding a Seeker Genesis Token. hasSgt is null while unknown.
+  const seeker = useSeeker(wallet.address);
+  const hasSgt = seeker.hasSgt === true;
   const isSkr = testToken?.symbol === 'SKR';
+  const feeFree = isSkr || hasSgt;
   const [payWithSheetOpen, setPayWithSheetOpen] = useState(false);
   const creatingRef = useRef(false);
 
@@ -59,7 +62,7 @@ export default function ConfirmScreen() {
   const solCharged = payment?.solAmount
     ? Number(payment.solAmount) / 1e9
     : liveSolInr > 0
-      ? Math.ceil(((inrAmount + feeInr) / liveSolInr) * 1.005 * 1e4) / 1e4
+      ? Math.ceil(((inrAmount + feeInr) / liveSolInr) * (hasSgt ? 1 : 1.005) * 1e4) / 1e4
       : 0;
   // ₹ per SOL actually charged (includes the swap fee) once quoted; the live price before that.
   const solRate = payment?.solAmount && solCharged > 0 ? (inrAmount + feeInr) / solCharged : liveSolInr;
@@ -70,7 +73,7 @@ export default function ConfirmScreen() {
     payment?.payTokenAmount && testToken && payment.payMint === testToken.mint
       ? Number(payment.payTokenAmount) / 10 ** testToken.decimals
       : heldTest?.inrPrice
-        ? ((inrAmount + feeInr) / heldTest.inrPrice) * (isSkr ? 1 : 1.005)
+        ? ((inrAmount + feeInr) / heldTest.inrPrice) * (feeFree ? 1 : 1.005)
         : 0;
   const splRate = splCharged > 0 ? (inrAmount + feeInr) / splCharged : 0;
 
@@ -112,17 +115,6 @@ export default function ConfirmScreen() {
   const neededAmount = token === 'USDC' ? usdcCharged : token === 'SOL' ? solCharged : splCharged;
   const notEnough = balanceLoaded && neededAmount > 0 && heldAmount < neededAmount;
 
-  // Seeker badge: only shown when the wallet holds a Seeker Genesis Token. A failed check shows nothing.
-  useEffect(() => {
-    if (!wallet.address) return;
-    let live = true;
-    getSgt(wallet.address)
-      .then((r) => live && setHasSgt(r.hasSgt))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [wallet.address]);
 
   // Past payment hint from history for the selected payee
   const pastTx = useMemo(() => {
@@ -380,9 +372,9 @@ export default function ConfirmScreen() {
 
       <SpendGuardRow guard={guard} loading={guardLoading} />
 
-      {isSkr ? (
+      {feeFree && token !== 'USDC' ? (
         <Text variant="captionMedium" color={colors.status.success.fg} style={styles.perk}>
-          Seeker perk: 0% fee with SKR
+          {hasSgt ? 'Seeker owner: no swap fee' : 'Seeker perk: 0% fee with SKR'}
         </Text>
       ) : null}
 

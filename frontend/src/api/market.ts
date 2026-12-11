@@ -21,3 +21,6 @@ export const getGuard = (mint: string, usd: number) =>
 
 /** Whether a wallet holds a Seeker Genesis Token (checked on mainnet by the backend). */
 export const getSgt = (address: string) => api<{ hasSgt: boolean }>('GET', `/seeker/sgt?address=${encodeURIComponent(address)}`);
+/** hasSgt / skrName are null when the server couldn't read them (unknown, not "no"). */
+export type SeekerProfile = { hasSgt: boolean | null; skrName: string | null };
+export const getSeekerProfile = (address: string) => api<SeekerProfile>('GET', `/seeker/profile?address=${encodeURIComponent(address)}`);

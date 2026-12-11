@@ -39,11 +39,12 @@ export function defaultPayKey(options: PayToken[]): string {
 /**
  * Estimate of how much of a non-USDC token a payment costs, mirroring the backend desk:
  * the USDC owed (rounded up to the cent) → token at its live ₹ price, plus the 0.5% swap fee
- * (SKR, the Seeker token, pays none), rounded up. Confirm shows the locked server quote; this is the "≈" line.
+ * (none for SKR, the Seeker token, or for a Seeker owner: `feeFree`), rounded up. Confirm shows the
+ * locked server quote; this is the "≈" line.
  */
-export function estimateTokensOwed(usdcOwed: number, inrPerUsdc: number, inrPerToken: number, symbol: string): number {
+export function estimateTokensOwed(usdcOwed: number, inrPerUsdc: number, inrPerToken: number, symbol: string, feeFree = false): number {
   if (!(usdcOwed > 0 && inrPerUsdc > 0 && inrPerToken > 0)) return 0;
-  const fee = symbol === 'SKR' ? 1 : 1.005;
+  const fee = symbol === 'SKR' || feeFree ? 1 : 1.005;
   const raw = ((usdcOwed * inrPerUsdc) / inrPerToken) * fee;
   // 4 significant decimals for SOL-sized prices, whole units for meme-sized ones.
   const step = inrPerToken >= 100 ? 1e4 : inrPerToken >= 1 ? 1e2 : 1;

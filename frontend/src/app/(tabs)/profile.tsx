@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { getSgt } from '@/api/market';
+import { useState } from 'react';
+import { useSeeker } from '@/wallet';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
@@ -48,18 +48,10 @@ export default function ProfileScreen() {
   const me = useIdentity();
   const toast = useToast();
   const address = wallet.address ?? '';
-  // Seeker owners (wallet holds a Seeker Genesis Token, checked on mainnet) get a badge. A failed check shows nothing.
-  const [hasSgt, setHasSgt] = useState(false);
-  useEffect(() => {
-    if (!address) return;
-    let live = true;
-    getSgt(address)
-      .then((r) => live && setHasSgt(r.hasSgt))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [address]);
+  // Seeker identity, read on mainnet: a Genesis Token gives the "Seeker" badge, and the wallet's Seeker ID
+  // (its .skr name) replaces the generic name. Unknown or absent shows nothing extra.
+  const seeker = useSeeker(address);
+  const hasSgt = seeker.hasSgt === true;
 
   const [sheet, setSheet] = useState<null | 'about' | 'logout' | 'help' | 'server' | 'reset'>(null);
   const [server, setServer] = useState(getApiUrl);
@@ -97,8 +89,8 @@ export default function ProfileScreen() {
             ? <Image source={brandArt.profileWallet} style={styles.walletArt} contentFit="contain" accessibilityLabel="Wallet on this phone" />
             : <Avatar initials={me.initials} size={layout.profileMark} />}
           <View style={styles.nameBlock}>
-            <Text variant="title" color={colors.text.primary} align="center">
-              {me.name}
+            <Text variant="title" color={colors.text.primary} align="center" numberOfLines={1} accessibilityLabel={seeker.skrName ? `Seeker ID ${seeker.skrName}` : undefined}>
+              {seeker.skrName ?? me.name}
             </Text>
             <Text variant="body" color={colors.text.secondary} align="center">
               {/* A wallet connected over Mobile Wallet Adapter keeps its key in the wallet app; SolUPI never signs anyone in. */}

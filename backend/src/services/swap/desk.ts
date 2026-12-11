@@ -369,6 +369,8 @@ export type BuildPayWithSolTxParams = {
   paymentId: string;
   payerWallet: string;
   usdcAmountBase: bigint;
+  /** Desk fee in parts per thousand; default 5 (0.5%). 0 for Seeker Genesis Token holders. */
+  feePerMille?: bigint;
   connectionOverride?: Connection;
   deskKeypairOverride?: Keypair;
   treasuryAddressOverride?: string;
@@ -419,8 +421,8 @@ export async function buildPayWithSolTx(params: BuildPayWithSolTxParams): Promis
     throw new HttpError(400, 'INVALID_AMOUNT', 'Amount must be greater than zero');
   }
 
-  // 0.5% SolUPI swap fee (floored)
-  const swapFeeUsdc = (usdcAmountBase * 5n) / 1000n;
+  // SolUPI swap fee (floored): 0.5% by default, 0 for Seeker owners
+  const swapFeeUsdc = (usdcAmountBase * (params.feePerMille ?? 5n)) / 1000n;
   const totalUsdcNeeded = usdcAmountBase + swapFeeUsdc;
 
   // Cap: input worth <= 5 USDC
@@ -616,6 +618,8 @@ export type BuildPayWithTokenTxParams = {
   paymentId: string;
   payerWallet: string;
   usdcAmountBase: bigint;
+  /** Desk fee in parts per thousand; default deskFeePerMille(mint). */
+  feePerMille?: bigint;
   mint: string;
   connectionOverride?: Connection;
   deskKeypairOverride?: Keypair;
@@ -651,7 +655,7 @@ export async function buildPayWithTokenTx(
   }
 
   const usdPerToken = await (params.usdPriceFn ?? coingeckoUsd)(token.devnetMint);
-  const tokenAmount = tokenAmountForUsdc(usdcAmountBase, usdPerToken, token.decimals, deskFeePerMille(token.devnetMint));
+  const tokenAmount = tokenAmountForUsdc(usdcAmountBase, usdPerToken, token.decimals, params.feePerMille ?? deskFeePerMille(token.devnetMint));
   const txBase64 = await rebuildPayWithTokenTx({
     paymentId: params.paymentId,
     payerWallet: params.payerWallet,

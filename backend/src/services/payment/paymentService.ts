@@ -7,7 +7,8 @@ import { HttpError, notFound } from '../../utils/errors.js';
 import { log, maskContact } from '../../utils/logger.js';
 import { toBaseUnits } from '../../utils/money.js';
 import { quoteInr } from '../quote/quoteService.js';
-import { buildPayWithSolTx, buildPayWithTokenTx, rebuildPayWithSolTx, rebuildPayWithTokenTx, type PayWithSolResult } from '../swap/desk.js';
+import { isSeekerOwnerForFee } from '../seeker/seekerService.js';
+import { buildPayWithSolTx, buildPayWithTokenTx, deskFeePerMille, rebuildPayWithSolTx, rebuildPayWithTokenTx, type PayWithSolResult } from '../swap/desk.js';
 import { transition } from './paymentStateService.js';
 
 /** How long a SOL or token price stays signable: the app's 120 s lock plus 60 s for the wallet. */
@@ -29,12 +30,18 @@ export async function createPayment(input: CreatePaymentInput): Promise<Payment>
   const id = newPaymentId();
   const expiresAt = new Date(Date.now() + env.QUOTE_TTL_SECONDS * 1000);
 
+  // Seeker perk: a Genesis Token holder pays no desk fee on any token. Only swaps carry a fee.
+  const swapped = input.payToken === 'SOL' || input.payToken === 'SPL';
+  const seekerOwner = swapped ? await isSeekerOwnerForFee(input.walletAddress) : false;
+  const feePerMille: bigint | undefined = seekerOwner ? 0n : undefined;
+
   let solResult: PayWithSolResult | null = null;
   if (input.payToken === 'SOL') {
     solResult = await buildPayWithSolTx({
       paymentId: id,
       payerWallet: input.walletAddress,
       usdcAmountBase: toBaseUnits(quote.usdcAmount, env.USDC_DECIMALS),
+      feePerMille,
     });
   }
   // SPL test tokens: CoinGecko prices the token; the amount is locked on the payment row.
@@ -45,6 +52,7 @@ export async function createPayment(input: CreatePaymentInput): Promise<Payment>
       payerWallet: input.walletAddress,
       usdcAmountBase: toBaseUnits(quote.usdcAmount, env.USDC_DECIMALS),
       mint: input.payMint ?? '',
+      feePerMille,
     });
   }
 
@@ -69,6 +77,7 @@ export async function createPayment(input: CreatePaymentInput): Promise<Payment>
         solLamports: solResult?.solAmount ?? null,
         payMint: tokenResult?.mint ?? null,
         payTokenAmount: tokenResult?.tokenAmount ?? null,
+        deskFeePerMille: !swapped ? 0 : seekerOwner ? 0 : input.payToken === 'SPL' ? Number(deskFeePerMille(input.payMint ?? '')) : 5,
         payerContact: input.payerContact ?? null,
         expiresAt,
       })

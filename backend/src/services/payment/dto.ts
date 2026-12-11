@@ -23,8 +23,10 @@ export function toPaymentDto(p: Payment, waitingForUpiSince?: string | null) {
     /** SPL payments: the devnet mint and the base units locked at creation. */
     payMint: p.payMint ?? undefined,
     payTokenAmount: p.payTokenAmount ?? undefined,
-    /** Desk swap fee for this payment, percent: 0.5, or 0 for SKR (Seeker perk). 0 for direct USDC. */
-    deskFeePct: p.payToken === 'USDC' ? 0 : p.payMint ? Number(deskFeePerMille(p.payMint)) / 10 : 0.5,
+    /** Desk swap fee for this payment, percent: 0.5, or 0 for SKR or a Seeker owner. 0 for direct USDC.
+     *  Locked on the row at creation; older rows fall back to the mint rule. */
+    deskFeePct:
+      p.deskFeePerMille != null ? p.deskFeePerMille / 10 : p.payToken === 'USDC' ? 0 : p.payMint ? Number(deskFeePerMille(p.payMint)) / 10 : 0.5,
     solanaSignature: p.solanaTxSignature,
     solanaStatus: p.solanaStatus,
     upiUri: p.upiUri,

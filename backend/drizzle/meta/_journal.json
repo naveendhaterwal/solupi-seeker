@@ -36,6 +36,13 @@
       "when": 1796727579863,
       "tag": "0004_crazy_hydra",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797030132905,
+      "tag": "0005_seeker_fee",
+      "breakpoints": true
     }
   ]
 }

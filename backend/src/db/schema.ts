@@ -72,6 +72,8 @@ export const payments = pgTable(
     /** SPL payments: the devnet mint paid with, and the base units locked when the payment was created. */
     payMint: text('pay_mint'),
     payTokenAmount: text('pay_token_amount'),
+    /** Desk fee locked at creation, parts per thousand (5 = 0.5%). Null on rows made before it existed. */
+    deskFeePerMille: integer('desk_fee_per_mille'),
 
     solanaTxSignature: text('solana_tx_signature').unique(),
     solanaStatus: solanaStatus('solana_status').notNull().default('NOT_SUBMITTED'),

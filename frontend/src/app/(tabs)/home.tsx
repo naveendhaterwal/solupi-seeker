@@ -7,7 +7,7 @@ import { Avatar, Button, HelpSheet, Icon, NumericKeypad, PayWithSheet, RateInfoS
 import { NETWORK } from '@/data/mock';
 import { calculateFeeInr, formatCryptoEquivalent, formatNumber, formatRate, formatTokenAmount } from '@/lib/format';
 import { useAppState, useIdentity } from '@/state/AppState';
-import { defaultPayKey, estimateTokensOwed, payableTokens, useTestFunds, useTokens } from '@/wallet';
+import { defaultPayKey, estimateTokensOwed, payableTokens, useSeeker, useTestFunds, useTokens } from '@/wallet';
 import { colors, fonts, layout, radius, space, type } from '@/theme';
 
 const MAX_INR = 100000;
@@ -40,7 +40,9 @@ export default function HomeScreen() {
   const symbol = selected?.symbol ?? selectedKey;
   const tokenRate = selectedKey === 'USDC' ? rate : (selected?.token.inrPrice ?? 0);
   const usdcOwed = Number(formatCryptoEquivalent(amountNum, feeInr, rate, 'USDC'));
-  const owed = selectedKey === 'USDC' ? usdcOwed : estimateTokensOwed(usdcOwed, rate, tokenRate, symbol);
+  // Seeker owners pay no swap fee (the server decides; this only keeps the estimate honest).
+  const seeker = useSeeker(wallet.address);
+  const owed = selectedKey === 'USDC' ? usdcOwed : estimateTokensOwed(usdcOwed, rate, tokenRate, symbol, seeker.hasSgt === true);
   const cryptoEquivalent = selectedKey === 'USDC' ? usdcOwed.toFixed(2) : formatTokenAmount(owed, tokenRate >= 100 ? 4 : tokenRate >= 1 ? 2 : 0);
   const priceKnown = tokenRate > 0 && rate > 0;
 

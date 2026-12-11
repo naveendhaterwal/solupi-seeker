@@ -28,6 +28,8 @@ export const layout = {
   heroArt: 200,
   /** Profile identity mark (avatar or wallet art). */
   profileMark: 88,
+  /** Launch-screen mark: matches Android's native splash (96dp image, mark ≈ 63% of it), so the hand-off doesn't jump. */
+  splashMark: 60,
   tabBarHeight: 64,
   navPillWidth: 76,
   hairline: 1,

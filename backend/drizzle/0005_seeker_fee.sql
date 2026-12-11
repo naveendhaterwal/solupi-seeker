@@ -1,0 +1,1 @@
+ALTER TABLE "payments" ADD COLUMN "desk_fee_per_mille" integer;

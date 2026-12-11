@@ -31,6 +31,8 @@ assert.strictEqual(estimateTokensOwed(0.56, 92, 12000, 'SOL'), 0.0044);
 // SKR, the Seeker token, pays no swap fee.
 assert.strictEqual(estimateTokensOwed(1, 100, 10, 'SKR'), 10);
 assert.strictEqual(estimateTokensOwed(1, 100, 10, 'JUP'), 10.05);
+// A Seeker owner (Genesis Token) pays no swap fee on any token.
+assert.strictEqual(estimateTokensOwed(1, 100, 10, 'JUP', true), 10);
 // Unknown price → 0 ("unavailable"), never a division by zero.
 assert.strictEqual(estimateTokensOwed(1, 92, 0, 'SOL'), 0);
 
