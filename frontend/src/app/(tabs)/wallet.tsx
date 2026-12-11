@@ -3,8 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { ApiError } from '@/api/client';
-import { getFaucetInfo, requestAirdrop } from '@/api/faucet';
 import { NETWORK } from '@/data/mock';
 import {
   AirdropSheet,
@@ -24,7 +22,7 @@ import {
 import { formatINR, formatTokenAmount, shortAddress } from '@/lib/format';
 import { useAppState, useIdentity } from '@/state/AppState';
 import { colors, radius, space } from '@/theme';
-import { useTokens } from '@/wallet';
+import { useTestFunds, useTokens } from '@/wallet';
 import { SOL_MINT } from '@/wallet/tokens';
 
 /**
@@ -34,9 +32,6 @@ import { SOL_MINT } from '@/wallet/tokens';
  * - Receive / Send / Swap / Airdrop circles (Airdrop: devnet test funds)
  * - Tokens list: SOL + SPL token accounts from chain with live /api/prices
  */
-/** What one tap of "Get test funds" asks for, on top of the test tokens. */
-const ONE_TAP_SOL = 0.05;
-const ONE_TAP_USDC = 2;
 
 export default function WalletScreen() {
   const { wallet, prefs, dispatch } = useAppState();
@@ -46,30 +41,24 @@ export default function WalletScreen() {
   const { tokens, totalInr, todayInrChange, todayPctChange, loaded, error, refresh } = useTokens();
   const [balanceSheetOpen, setBalanceSheetOpen] = useState(false);
   const [airdropOpen, setAirdropOpen] = useState(false);
-  const [funding, setFunding] = useState(false);
+  const { funding, getTestFunds: requestTestFunds } = useTestFunds(address);
 
   // One tap for judges: devnet SOL + USDC + the test tokens, at whatever the faucet can send right now.
   const solHeld = tokens.find((t) => t.mint === SOL_MINT)?.amount ?? 0;
   const hasTestTokens = tokens.some((t) => t.testLabel && t.amount > 0);
   const showGetFunds = NETWORK === 'Devnet' && loaded && Boolean(address) && (solHeld < 0.05 || !hasTestTokens);
   const getTestFunds = async () => {
-    if (!address || funding) return;
-    setFunding(true);
-    try {
-      const info = await getFaucetInfo();
-      // Fees only: a judge pays with test tokens (minted fresh each time), so a little SOL goes a long way
-      // and the shared faucet lasts for many wallets.
-      await requestAirdrop(address, Math.min(ONE_TAP_SOL, info.max.sol), Math.min(ONE_TAP_USDC, info.max.usdc));
+    const res = await requestTestFunds();
+    if (res.ok) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      toast.show('Test funds on the way: SOL, USDC and test tokens');
-      void refresh();
-    } catch (err) {
-      // The API's own message, e.g. the 60 s cooldown ("Wait 42 s before the next airdrop").
-      toast.show(err instanceof ApiError && err.code !== 'NETWORK' ? err.message : 'Couldn’t get test funds. Try again.', 'alert');
-    } finally {
-      setFunding(false);
+      toast.show('Test funds on the way: SOL, BONK, JUP, SKR and USDC');
+      setTimeout(() => void refresh(), 1500);
+    } else {
+      toast.show(res.message, 'alert');
     }
   };
+  // Nothing held yet: the airdrop is the screen's one emphasis, and "0.0% today" would be noise.
+  const empty = loaded && totalInr === 0;
 
   const toggleHideBalance = () => {
     const next = !prefs.hideBalance;
@@ -92,7 +81,9 @@ export default function WalletScreen() {
       ? '••••'
       : todayInrChange !== 0
         ? `${changeArrow}${formatINR(changeAbsInr)} (${Math.abs(todayPctChange).toFixed(1)}%) today`
-        : '0.0% today';
+        : empty
+          ? 'Nothing here yet'
+          : '0.0% today';
 
   const changeColor =
     prefs.hideBalance || todayInrChange === 0
@@ -236,7 +227,7 @@ export default function WalletScreen() {
 
         {showGetFunds ? (
           <View>
-            <Button label="Get test funds" kind="secondary" icon="airdrop" loading={funding} onPress={() => void getTestFunds()} />
+            <Button label="Get test funds" kind={empty ? 'primary' : 'secondary'} icon="airdrop" loading={funding} disabled={funding} onPress={() => void getTestFunds()} />
           </View>
         ) : null}
 
@@ -263,7 +254,7 @@ export default function WalletScreen() {
           ) : tokens.length === 0 ? (
             <EmptyState
               title="No tokens yet"
-              body="Tap Get test funds for free devnet SOL, USDC and test tokens."
+              body="Tap Get test funds for free devnet SOL, BONK, JUP, SKR and USDC."
               icon="wallet"
             />
           ) : (

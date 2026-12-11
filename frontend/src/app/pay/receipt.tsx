@@ -46,7 +46,7 @@ export default function ReceiptScreen() {
           onProofPress={() => setProofOpen(true)}
           lines={[
             { label: 'Date', value: `${formatDate(tx.at)}, ${formatTime(tx.at)}` },
-            { label: 'Rate', value: `1 USDC = ₹${(tx.rate ?? rate).toFixed(2)}`, sub: 'Price data by CoinGecko' },
+            { label: 'Settled at', value: `1 USDC = ₹${(tx.rate ?? rate).toFixed(2)}`, sub: 'USDC to rupees · Price data by CoinGecko' },
             { label: 'Payment ID', value: tx.id, copyable: true, copyValue: tx.id },
             { label: 'SolUPI fee (0.5%, min ₹1)', value: formatINR(feeInr) },
             { label: 'Network', value: `Solana (${NETWORK})` },

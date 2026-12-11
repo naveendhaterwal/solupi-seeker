@@ -131,6 +131,21 @@ export const keyframes = {
     from: { opacity: 0, transform: [{ translateY: distance.medium }] },
     to: { opacity: 1, transform: [{ translateY: 0 }] },
   }),
+  /** Onboarding step row: short rise + fade (ChatGPT/CRED restraint: transform + opacity only). */
+  step: reanimatedCss.keyframes({
+    from: { opacity: 0, transform: [{ translateY: distance.base }] },
+    to: { opacity: 1, transform: [{ translateY: 0 }] },
+  }),
+  /** Onboarding visual settling into place: 0.97 → 1 with a fade. */
+  settle: reanimatedCss.keyframes({
+    from: { opacity: 0, transform: [{ scale: 0.97 }] },
+    to: { opacity: 1, transform: [{ scale: 1 }] },
+  }),
+  /** Selected chip: 2dp lift + fade. */
+  lift: reanimatedCss.keyframes({
+    from: { opacity: 0, transform: [{ translateY: 2 }] },
+    to: { opacity: 1, transform: [{ translateY: 0 }] },
+  }),
   /** success-check: fade + rotate upright + Y-bob. */
   success: reanimatedCss.keyframes({
     from: { opacity: 0, transform: [{ translateY: 40 }, { rotate: '-12deg' }, { scale: 0.9 }] },

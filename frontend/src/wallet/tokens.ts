@@ -5,9 +5,9 @@ import { getTokenPrices, type TokenPriceInfo } from '@/api/swap';
 import { tokenLogos } from '@/theme';
 import { TEST_TOKENS } from './testTokens';
 
-export const DEVNET_USDC_MINT = '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU';
-export const MAINNET_USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
-export const SOL_MINT = 'So11111111111111111111111111111111111111112';
+import { DEVNET_USDC_MINT, MAINNET_USDC_MINT, SOL_MINT } from './mints';
+
+export { DEVNET_USDC_MINT, MAINNET_USDC_MINT, SOL_MINT };
 
 export type TokenInfo = {
   mint: string;

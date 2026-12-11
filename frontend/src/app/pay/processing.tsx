@@ -74,7 +74,7 @@ export default function ProcessingScreen() {
         if (err instanceof ApiError && err.code !== 'NETWORK') throw err;
         if (attempt >= 2) {
           setPendingSig(signature);
-          setWalletError('Your USDC was sent, but we couldn’t reach SolUPI to confirm it.');
+          setWalletError(`Your ${paySymbol} was sent, but we couldn’t reach SolUPI to confirm it.`);
           return;
         }
         await new Promise((r) => setTimeout(r, 1500));
@@ -187,7 +187,7 @@ export default function ProcessingScreen() {
           ? 'You need a little SOL for the network fee.'
           : null;
 
-  const steps = timelineFor(payment, phase);
+  const steps = timelineFor(payment, phase, paySymbol);
   const failed = isFailure(payment.status);
   const showApproval = phase !== 'submitted' && payment.status === 'CREATED' && !pendingSig && !confirmCancel && !cancelling;
 

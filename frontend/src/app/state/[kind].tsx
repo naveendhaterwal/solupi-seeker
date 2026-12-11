@@ -1,8 +1,11 @@
 import { StyleSheet } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { AppHeader, Card, DetailRow, ErrorState, Screen, StateView } from '@/components';
-import { floorTokenAmount } from '@/lib/format';
+import * as Haptics from 'expo-haptics';
+import { AppHeader, Card, DetailRow, ErrorState, Screen, StateView, useToast } from '@/components';
+import { NETWORK } from '@/data/mock';
+import { floorTokenAmount, shortAddress } from '@/lib/format';
 import { useAppState } from '@/state/AppState';
+import { useTestFunds } from '@/wallet';
 import { space } from '@/theme';
 
 type Kind = 'invalid-qr' | 'insufficient' | 'failed' | 'not-paid' | 'network' | 'pending' | 'wallet-ready';
@@ -14,9 +17,28 @@ const KINDS: Kind[] = ['invalid-qr', 'insufficient', 'failed', 'not-paid', 'netw
  */
 export default function StateScreen() {
   const { kind, needed: neededParam, id, paid } = useLocalSearchParams<{ kind: string; needed?: string; id?: string; paid?: string }>();
-  const { usdc, draftUsdc, draft, dispatch } = useAppState();
+  const { usdc, draftUsdc, draft, dispatch, wallet } = useAppState();
+  const toast = useToast();
+  const { funding, getTestFunds } = useTestFunds(wallet.address);
   if (!KINDS.includes(kind as Kind)) return <Redirect href="/home" />;
   const home = () => router.dismissTo('/home');
+  const finishOnboarding = () => {
+    dispatch({ type: 'onboarded' });
+    router.replace('/home');
+  };
+  // The one thing a new devnet wallet needs before it can pay: test funds, in the same tap as "go".
+  const fundAndStart = async () => {
+    const res = await getTestFunds();
+    if (res.ok) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      toast.show('Test funds on the way: SOL, BONK, JUP, SKR and USDC');
+      finishOnboarding();
+    } else {
+      // Stay here: the user can retry or skip, and the Pay screen offers the same airdrop.
+      toast.show(res.message, 'alert');
+    }
+  };
+  const devnet = NETWORK === 'Devnet';
 
   // Real numbers only: the breakdown shows when there is a payment being built.
   const paramVal = neededParam !== undefined ? Number(neededParam) : NaN;
@@ -34,18 +56,17 @@ export default function StateScreen() {
           tone="success"
           icon="checkCircle"
           title="Your Solana wallet is ready"
-          body="Tap Get test funds in Wallet for free test SOL, USDC and tokens, then pay any UPI QR."
-          primary={{
-            label: 'Continue',
-            icon: 'forward',
-            onPress: () => {
-              dispatch({ type: 'onboarded' });
-              router.replace('/home');
-            },
-          }}
+          body={devnet
+            ? 'Pay any UPI QR with the tokens you hold: SOL, BONK, JUP, SKR or USDC. Get free test tokens to try it.'
+            : 'Pay any UPI QR with the tokens you hold. The shop gets rupees.'}
+          primary={devnet
+            ? { label: funding ? 'Sending test funds…' : 'Get test funds', icon: 'airdrop', loading: funding, onPress: () => void fundAndStart() }
+            : { label: 'Continue', icon: 'forward', onPress: finishOnboarding }}
+          secondary={devnet ? { label: 'Skip for now', onPress: finishOnboarding } : undefined}
         >
           {/* The network is a fact the user must not miss before paying: its own row, not a clause in the body. */}
           <Card>
+            {wallet.address ? <DetailRow label="Wallet" value={shortAddress(wallet.address, 4, 4)} copyValue={wallet.address} copyable /> : null}
             <DetailRow label="Network" value="Solana devnet" sub="Test money only. No real funds move." />
           </Card>
         </StateView>

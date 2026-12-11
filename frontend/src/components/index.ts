@@ -53,6 +53,7 @@ export { ProcessingHalo } from './payment/ProcessingHalo';
 export { PayingDots } from './payment/PayingDots';
 export { PaidMotion } from './payment/PaidMotion';
 export { WalletApprovalSheet } from './payment/WalletApprovalSheet';
+export { PayWithSheet, TokenMark } from './payment/PayWithSheet';
 export { DemoPanel } from './payment/DemoPanel';
 
 export { WalletCard } from './wallet/WalletCard';

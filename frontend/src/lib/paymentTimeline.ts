@@ -35,7 +35,8 @@ export function isFailure(s: PaymentStatus) {
   return ['EXPIRED', 'SOLANA_FAILED', 'UPI_LINK_FAILED', 'MESSAGE_FAILED', 'UPI_FAILED', 'UPI_EXPIRED', 'CANCELLED'].includes(s);
 }
 
-export function timelineFor(p: Pick<Payment, 'status' | 'messageStatus'>, wallet: WalletPhase): TimelineStep[] {
+/** `symbol` is the token being paid (SOL, BONK, USDC…), so the approval step names what the wallet will show. */
+export function timelineFor(p: Pick<Payment, 'status' | 'messageStatus'>, wallet: WalletPhase, symbol = 'USDC'): TimelineStep[] {
   const s = stage(p);
   const failed = isFailure(p.status);
   const state = (done: boolean, active: boolean, failedHere = false): StepState => (failedHere ? 'failed' : done ? 'done' : active ? 'active' : 'pending');
@@ -50,7 +51,7 @@ export function timelineFor(p: Pick<Payment, 'status' | 'messageStatus'>, wallet
     { title: 'Payment created', detail: 'Quote locked by SolUPI', state: 'done' },
     {
       title: walletDone ? 'Wallet payment approved' : 'Waiting for wallet approval',
-      detail: walletDone ? undefined : wallet === 'signing' ? 'Signing with your wallet…' : 'Approve the USDC payment',
+      detail: walletDone ? undefined : wallet === 'signing' ? 'Signing with your wallet…' : `Approve the ${symbol} payment`,
       state: state(walletDone, !failed),
     },
     {

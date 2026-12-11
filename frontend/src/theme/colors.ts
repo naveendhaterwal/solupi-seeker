@@ -158,7 +158,8 @@ export const colors = {
 
   scanner: {
     backdrop: '#0B0B0B',
-    frame: '#F4773B',
+    /** Ivory, the 10% colour: the frame marks "this is the active control"; orange stays for the one primary button (90/10 rule). */
+    frame: '#F3EBDD',
     line: '#F4773B',
     lineOpacity: 0.6,
     veil: 'rgba(11,11,11,0.72)',

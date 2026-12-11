@@ -1,24 +1,36 @@
 import { useMemo, useRef, useState } from 'react';
-import { Image, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { scanFromURLAsync } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
-import { Avatar, BottomSheet, Icon, Screen, Text, Touchable } from '@/components';
+import { Avatar, Icon, PayWithSheet, Screen, Text, TokenMark, Touchable } from '@/components';
 import { parties, type Party } from '@/data/mock';
 import { floorTokenAmount, formatFallbackName, formatINR, getInitials } from '@/lib/format';
 import { resolvePartyVisual } from '@/lib/brands';
 import { isValidUpiId, parseUpiQr, resolveMerchantFromUpiQr } from '@/services/upi';
 import { useAppState } from '@/state/AppState';
-import { colors, fonts, inputReset, layout, radius, space, tokenLogos, type } from '@/theme';
+import { defaultPayKey, payableTokens, useTokens } from '@/wallet';
+import { findTestToken } from '@/wallet/testTokens';
+import { colors, fonts, inputReset, layout, space, type } from '@/theme';
+
+const FROM_LOGO = 20;
 
 export default function PayToScreen() {
   const params = useLocalSearchParams<{ amount?: string; token?: string; clearUpi?: string }>();
-  const { usdc, sol, transactions, draft, dispatch } = useAppState();
+  const { transactions, draft, dispatch } = useAppState();
 
   const amountNum = parseFloat(params.amount ?? (draft?.amountInr ? draft.amountInr.toString() : '0')) || 0;
 
   const [toInput, setToInput] = useState('');
-  const [selectedToken, setSelectedToken] = useState<'USDC' | 'SOL'>((params.token as 'USDC' | 'SOL') ?? 'USDC');
+  // The token chosen on Pay arrives as a param; any token the wallet holds can be picked here too.
+  const [pickedToken, setPickedToken] = useState<string | null>(params.token ?? null);
+  const { tokens } = useTokens();
+  const options = payableTokens(tokens);
+  const selectedKey = pickedToken ?? defaultPayKey(options);
+  const selected = options.find((o) => o.key === selectedKey);
+  // Before balances load, still name the token: a test-token mint maps to its symbol.
+  const symbol = selected?.symbol ?? findTestToken(selectedKey)?.symbol ?? selectedKey;
+  const held = selected ? floorTokenAmount(selected.token.amount, symbol === 'USDC' ? 2 : symbol === 'SOL' ? 4 : 0) : '—';
   const [payWithSheetOpen, setPayWithSheetOpen] = useState(false);
   const inputRef = useRef<TextInput>(null);
 
@@ -52,7 +64,7 @@ export default function PayToScreen() {
       party,
       amountInr: amountNum,
     });
-    router.push({ pathname: '/pay/confirm' as any, params: { token: selectedToken } });
+    router.push({ pathname: '/pay/confirm' as any, params: { token: selectedKey } });
   }
 
   async function handleUploadQr() {
@@ -83,7 +95,7 @@ export default function PayToScreen() {
         party,
         amountInr: party.amount || amountNum,
       });
-      router.push({ pathname: '/pay/confirm' as any, params: { token: selectedToken } });
+      router.push({ pathname: '/pay/confirm' as any, params: { token: selectedKey } });
     } catch {
       // Best-effort image QR scanning
     }
@@ -139,7 +151,7 @@ export default function PayToScreen() {
       party,
       amountInr: amountNum,
     });
-    router.push({ pathname: '/pay/confirm' as any, params: { token: selectedToken } });
+    router.push({ pathname: '/pay/confirm' as any, params: { token: selectedKey } });
   }
 
   return (
@@ -164,17 +176,14 @@ export default function PayToScreen() {
       <Touchable
         onPress={() => setPayWithSheetOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={`From ${selectedToken}, ${floorTokenAmount(selectedToken === 'USDC' ? usdc : sol, selectedToken === 'USDC' ? 2 : 4)} ${selectedToken} available. Tap to change token`}
+        accessibilityLabel={`From ${symbol}, ${held} ${symbol} available. Tap to pay with another token`}
         style={styles.fromRow}
       >
         <View style={styles.fromLeft}>
           <Text variant="body" color={colors.text.secondary}>From: </Text>
-          <Image
-            source={selectedToken === 'USDC' ? tokenLogos.usdc : tokenLogos.sol}
-            style={styles.tokenPillLogo}
-          />
-          <Text variant="bodyMedium" color={colors.text.primary}>
-            {`${floorTokenAmount(selectedToken === 'USDC' ? usdc : sol, selectedToken === 'USDC' ? 2 : 4)} ${selectedToken}`}
+          {selected ? <TokenMark token={selected} size={FROM_LOGO} /> : null}
+          <Text variant="bodyMedium" color={colors.text.primary} numberOfLines={1} style={styles.fromAmount}>
+            {`${held} ${symbol}`}
           </Text>
         </View>
         <Icon name="chevronDown" size={20} color={colors.text.secondary} />
@@ -331,48 +340,13 @@ export default function PayToScreen() {
         )}
       </View>
 
-      {/* Pay with sheet */}
-      <BottomSheet
+      <PayWithSheet
         visible={payWithSheetOpen}
         onClose={() => setPayWithSheetOpen(false)}
-        title="Pay with"
-      >
-        <View style={styles.sheetContent}>
-          <Touchable
-            onPress={() => {
-              setSelectedToken('USDC');
-              setPayWithSheetOpen(false);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`USD Coin, ${floorTokenAmount(usdc, 2)} USDC`}
-            style={[styles.tokenOption, selectedToken === 'USDC' && styles.tokenOptionSelected]}
-          >
-            <Image source={tokenLogos.usdc} style={styles.sheetTokenLogo} />
-            <View style={styles.tokenMeta}>
-              <Text variant="bodySemibold" color={colors.text.primary}>USD Coin</Text>
-              <Text variant="caption" color={colors.text.secondary}>{`${floorTokenAmount(usdc, 2)} USDC`}</Text>
-            </View>
-            {selectedToken === 'USDC' && <Icon name="check" size={20} color={colors.selected.fg} />}
-          </Touchable>
-
-          <Touchable
-            onPress={() => {
-              setSelectedToken('SOL');
-              setPayWithSheetOpen(false);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`Solana, ${floorTokenAmount(sol, 4)} SOL`}
-            style={[styles.tokenOption, selectedToken === 'SOL' && styles.tokenOptionSelected]}
-          >
-            <Image source={tokenLogos.sol} style={styles.sheetTokenLogo} />
-            <View style={styles.tokenMeta}>
-              <Text variant="bodySemibold" color={colors.text.primary}>Solana</Text>
-              <Text variant="caption" color={colors.text.secondary}>{`${floorTokenAmount(sol, 4)} SOL`}</Text>
-            </View>
-            {selectedToken === 'SOL' && <Icon name="check" size={20} color={colors.selected.fg} />}
-          </Touchable>
-        </View>
-      </BottomSheet>
+        options={options}
+        selectedKey={selectedKey}
+        onSelect={setPickedToken}
+      />
     </Screen>
   );
 }
@@ -406,15 +380,13 @@ const styles = StyleSheet.create({
     marginTop: space.xs,
   },
   fromLeft: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
   },
-  tokenPillLogo: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-  },
+  fromAmount: { flexShrink: 1 },
   toField: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -512,34 +484,5 @@ const styles = StyleSheet.create({
   emptyRecent: {
     paddingVertical: space.xl,
     alignItems: 'center',
-  },
-  sheetContent: {
-    paddingVertical: space.md,
-    gap: space.md,
-  },
-  tokenOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: space.md,
-    borderRadius: radius.row,
-    backgroundColor: colors.card,
-    gap: space.md,
-  },
-  tokenOptionSelected: {
-    borderWidth: 1,
-    borderColor: colors.selected.border,
-    backgroundColor: colors.selected.bg,
-  },
-  tokenOptionDisabled: {
-    opacity: 0.6,
-  },
-  sheetTokenLogo: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-  },
-  tokenMeta: {
-    flex: 1,
-    gap: space.xxs,
   },
 });

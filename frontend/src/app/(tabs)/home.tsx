@@ -1,22 +1,27 @@
 import { useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheet, Button, HelpSheet, Icon, NumericKeypad, RateInfoSheet, applyBackspace, applyKey, Screen, Text, Touchable } from '@/components';
-import { floorTokenAmount, formatCryptoEquivalent, formatNumber } from '@/lib/format';
+import { Avatar, Button, HelpSheet, Icon, NumericKeypad, PayWithSheet, RateInfoSheet, TokenMark, applyBackspace, applyKey, Screen, Text, Touchable, useToast } from '@/components';
+import { NETWORK } from '@/data/mock';
+import { calculateFeeInr, formatCryptoEquivalent, formatNumber, formatRate, formatTokenAmount } from '@/lib/format';
 import { useAppState, useIdentity } from '@/state/AppState';
-import { useTokens } from '@/wallet';
-import { colors, fonts, layout, radius, space, tokenLogos, type } from '@/theme';
+import { defaultPayKey, estimateTokensOwed, payableTokens, useTestFunds, useTokens } from '@/wallet';
+import { colors, fonts, layout, radius, space, type } from '@/theme';
 
 const MAX_INR = 100000;
+const TOKEN_LOGO = 22;
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { rate, usdc, sol, draft, dispatch } = useAppState();
+  const { rate, wallet, draft, dispatch } = useAppState();
   const me = useIdentity();
+  const toast = useToast();
 
   const [amountStr, setAmountStr] = useState<string>('');
-  const [selectedToken, setSelectedToken] = useState<'USDC' | 'SOL'>('USDC');
+  // null until the user picks: until then the screen follows the token worth the most (see defaultPayKey).
+  const [pickedToken, setPickedToken] = useState<string | null>(null);
   const [payWithSheetOpen, setPayWithSheetOpen] = useState(false);
   const [helpSheetOpen, setHelpSheetOpen] = useState(false);
   const [rateSheetOpen, setRateSheetOpen] = useState(false);
@@ -24,19 +29,36 @@ export default function HomeScreen() {
   const amountNum = parseFloat(amountStr) || 0;
   const isZero = amountNum <= 0;
 
-  // 0.5% fee calculation (minimum ₹1.00)
-  const feeInr = Math.max(Number((amountNum * 0.005).toFixed(2)), 1.0);
-  // ₹ per SOL from the live price feed (/api/prices via useTokens). Never a constant: 0 means "unknown".
-  const { tokens } = useTokens();
-  const solRate = tokens.find((t) => t.symbol === 'SOL')?.inrPrice ?? 0;
-  const effectiveRate = selectedToken === 'USDC' ? rate : solRate;
-  // SOL mirrors the backend: USDC owed (rounded up to the cent) → SOL at the live price + the 0.5% swap fee, rounded up.
+  // Same rule as the backend quote: 0.5%, minimum ₹1.
+  const feeInr = calculateFeeInr(amountNum);
+  // Any token the wallet holds and the desk can take: SOL, USDC, and the devnet BONK / JUP / SKR stand-ins.
+  // Prices are CoinGecko's, through /api/prices. Never a constant: 0 means "unknown".
+  const { tokens, loaded, refresh } = useTokens();
+  const options = payableTokens(tokens);
+  const selectedKey = pickedToken ?? defaultPayKey(options);
+  const selected = options.find((o) => o.key === selectedKey);
+  const symbol = selected?.symbol ?? selectedKey;
+  const tokenRate = selectedKey === 'USDC' ? rate : (selected?.token.inrPrice ?? 0);
   const usdcOwed = Number(formatCryptoEquivalent(amountNum, feeInr, rate, 'USDC'));
-  const cryptoEquivalent =
-    selectedToken === 'USDC'
-      ? formatCryptoEquivalent(amountNum, feeInr, rate, 'USDC')
-      : (Math.ceil(((usdcOwed * rate) / solRate) * 1.005 * 1e4) / 1e4).toFixed(4);
-  const priceKnown = effectiveRate > 0 && rate > 0;
+  const owed = selectedKey === 'USDC' ? usdcOwed : estimateTokensOwed(usdcOwed, rate, tokenRate, symbol);
+  const cryptoEquivalent = selectedKey === 'USDC' ? usdcOwed.toFixed(2) : formatTokenAmount(owed, tokenRate >= 100 ? 4 : tokenRate >= 1 ? 2 : 0);
+  const priceKnown = tokenRate > 0 && rate > 0;
+
+  // A new devnet wallet holds nothing: the chip that would send them to Receive airdrops test funds in place.
+  const walletEmpty = loaded && options.every((o) => o.token.amount === 0);
+  const offerTestFunds = NETWORK === 'Devnet' && walletEmpty;
+  const { funding, getTestFunds } = useTestFunds(wallet.address);
+  const fundWallet = async () => {
+    const res = await getTestFunds();
+    if (res.ok) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      toast.show('Test funds on the way: SOL, BONK, JUP, SKR and USDC');
+      // The airdrop lands in about a second; poll once it has had time to confirm.
+      setTimeout(() => void refresh(), 1500);
+    } else {
+      toast.show(res.message, 'alert');
+    }
+  };
 
   function handleKey(k: string) {
     const next = applyKey(amountStr, k);
@@ -54,9 +76,9 @@ export default function HomeScreen() {
     if (isZero) return;
     dispatch({ type: 'setAmount', amountInr: amountNum });
     if (draft?.party) {
-      router.push({ pathname: '/pay/confirm' as any, params: { token: selectedToken } });
+      router.push({ pathname: '/pay/confirm' as any, params: { token: selectedKey } });
     } else {
-      router.push({ pathname: '/pay/to' as any, params: { amount: amountNum.toString(), token: selectedToken } });
+      router.push({ pathname: '/pay/to' as any, params: { amount: amountNum.toString(), token: selectedKey } });
     }
   }
 
@@ -69,15 +91,12 @@ export default function HomeScreen() {
         <Touchable
           onPress={() => setPayWithSheetOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel={`Pay with ${selectedToken}. Tap to change token`}
+          accessibilityLabel={`Pay with ${symbol}. Tap to pay with another token`}
           style={styles.tokenSelector}
         >
-          <Image
-            source={selectedToken === 'USDC' ? tokenLogos.usdc : tokenLogos.sol}
-            style={styles.tokenLogo}
-          />
+          {selected ? <TokenMark token={selected} size={TOKEN_LOGO} /> : <Avatar size={TOKEN_LOGO} initials={symbol.slice(0, 2)} />}
           <Text variant="label" color={colors.text.primary} style={styles.tokenSelectorText}>
-            {`Pay with ${selectedToken}`}
+            {`Pay with ${symbol}`}
           </Text>
           <Icon name="chevronDown" size={16} color={colors.text.secondary} />
         </Touchable>
@@ -107,17 +126,33 @@ export default function HomeScreen() {
 
       {/* Chips Row */}
       <View style={styles.chipsRow}>
-        <Touchable
-          onPress={() => router.push('/wallet/receive')}
-          accessibilityRole="button"
-          accessibilityLabel="Add crypto"
-          style={styles.chip}
-        >
-          <Icon name="add" size={16} color={colors.text.primary} />
-          <Text variant="captionMedium" color={colors.text.primary}>
-            Add crypto
-          </Text>
-        </Touchable>
+        {offerTestFunds ? (
+          <Touchable
+            onPress={() => void fundWallet()}
+            disabled={funding}
+            accessibilityRole="button"
+            accessibilityLabel="Get free devnet test funds"
+            accessibilityState={{ busy: funding }}
+            style={[styles.chip, styles.chipAccent]}
+          >
+            <Icon name="airdrop" size={16} color={colors.selected.fg} />
+            <Text variant="captionMedium" color={colors.selected.fg}>
+              {funding ? 'Sending test funds…' : 'Get test funds'}
+            </Text>
+          </Touchable>
+        ) : (
+          <Touchable
+            onPress={() => router.push('/wallet/receive')}
+            accessibilityRole="button"
+            accessibilityLabel="Add crypto"
+            style={styles.chip}
+          >
+            <Icon name="add" size={16} color={colors.text.primary} />
+            <Text variant="captionMedium" color={colors.text.primary}>
+              Add crypto
+            </Text>
+          </Touchable>
+        )}
 
         <Touchable
           onPress={() => setRateSheetOpen(true)}
@@ -127,9 +162,7 @@ export default function HomeScreen() {
         >
           <Icon name="card" size={16} color={colors.text.primary} />
           <Text variant="captionMedium" color={colors.text.primary}>
-            {selectedToken === 'USDC'
-              ? rate > 0 ? `1 USDC = ₹${rate.toFixed(2)}` : '1 USDC = —'
-              : solRate > 0 ? `1 SOL = ₹${solRate.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '1 SOL = —'}
+            {formatRate(symbol, tokenRate)}
           </Text>
         </Touchable>
       </View>
@@ -145,8 +178,8 @@ export default function HomeScreen() {
               ? `Enter the amount for ${draft.party.name}`
               : 'Enter an amount to pay'
             : priceKnown
-              ? `≈ ${cryptoEquivalent} ${selectedToken}, including the 0.5% fee`
-              : `${selectedToken} price unavailable, shown on the next step`}
+              ? `≈ ${cryptoEquivalent} ${symbol}, including the fee`
+              : `${symbol} price unavailable, shown on the next step`}
         </Text>
       </View>
 
@@ -178,48 +211,13 @@ export default function HomeScreen() {
         />
       </View>
 
-      {/* Pay with sheet */}
-      <BottomSheet
+      <PayWithSheet
         visible={payWithSheetOpen}
         onClose={() => setPayWithSheetOpen(false)}
-        title="Pay with"
-      >
-        <View style={styles.sheetContent}>
-          <Touchable
-            onPress={() => {
-              setSelectedToken('USDC');
-              setPayWithSheetOpen(false);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`USD Coin, ${floorTokenAmount(usdc, 2)} USDC`}
-            style={[styles.tokenOption, selectedToken === 'USDC' && styles.tokenOptionSelected]}
-          >
-            <Image source={tokenLogos.usdc} style={styles.sheetTokenLogo} />
-            <View style={styles.tokenMeta}>
-              <Text variant="bodySemibold" color={colors.text.primary}>USD Coin</Text>
-              <Text variant="caption" color={colors.text.secondary}>{`${floorTokenAmount(usdc, 2)} USDC`}</Text>
-            </View>
-            {selectedToken === 'USDC' && <Icon name="check" size={20} color={colors.selected.fg} />}
-          </Touchable>
-
-          <Touchable
-            onPress={() => {
-              setSelectedToken('SOL');
-              setPayWithSheetOpen(false);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`Solana, ${floorTokenAmount(sol, 4)} SOL`}
-            style={[styles.tokenOption, selectedToken === 'SOL' && styles.tokenOptionSelected]}
-          >
-            <Image source={tokenLogos.sol} style={styles.sheetTokenLogo} />
-            <View style={styles.tokenMeta}>
-              <Text variant="bodySemibold" color={colors.text.primary}>Solana</Text>
-              <Text variant="caption" color={colors.text.secondary}>{`${floorTokenAmount(sol, 4)} SOL`}</Text>
-            </View>
-            {selectedToken === 'SOL' && <Icon name="check" size={20} color={colors.selected.fg} />}
-          </Touchable>
-        </View>
-      </BottomSheet>
+        options={options}
+        selectedKey={selectedKey}
+        onSelect={setPickedToken}
+      />
 
       {/* Help Sheet with 3 FAQs (screens 25, 38, 39, 40) */}
       <HelpSheet visible={helpSheetOpen} onClose={() => setHelpSheetOpen(false)} />
@@ -248,11 +246,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.xs,
     paddingVertical: space.xxs,
-  },
-  tokenLogo: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
   },
   tokenSelectorText: {
     fontFamily: fonts.medium,
@@ -293,6 +286,11 @@ const styles = StyleSheet.create({
     height: layout.chipHeightSm,
     borderRadius: radius.pill,
   },
+  chipAccent: {
+    backgroundColor: colors.selected.bg,
+    borderWidth: 1,
+    borderColor: colors.selected.border,
+  },
   amountContainer: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -329,37 +327,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   payPill: { flex: 1 },
-  sheetContent: {
-    paddingVertical: space.md,
-    gap: space.md,
-  },
-  tokenOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: space.md,
-    borderRadius: radius.row,
-    backgroundColor: colors.card,
-    gap: space.md,
-  },
-  tokenOptionSelected: {
-    borderWidth: 1,
-    borderColor: colors.selected.border,
-    backgroundColor: colors.selected.bg,
-  },
-  tokenOptionDisabled: {
-    opacity: 0.6,
-  },
-  sheetTokenLogo: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-  },
-  tokenMeta: {
-    flex: 1,
-    gap: space.xxs,
-  },
-  faqItem: {
-    gap: space.xxs,
-    paddingVertical: space.xs,
-  },
 });

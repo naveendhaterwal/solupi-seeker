@@ -20,7 +20,7 @@ SolUPI: pay any Indian UPI QR in rupees, settled in USDC on Solana underneath.
    - **Also the 13 graphic design principles** (figma.com/resource-library/graphic-design-principles, user-mandated 2026-10-30): alignment, contrast, balance, hierarchy, color, white space, proportion, repetition, rhythm, movement, emphasis, proximity, unity. One emphasis per screen; every element sits on a shared edge; repeated parts (radii, circle sizes, row heights) are identical.
    - **Spacing follows the rad-spacing 40% rule** (`.claude/skills/rad-spacing`): each nesting level outward gets ~1.4× the spacing of the level inside it, snapped to 4/8. App scale: 4 (label↔value) · 8 (icon↔text) · 12 (items in a group) · 16 (components in a section) · 24 (screen gutter) · 32 (between sections).
 3. **Tokens only.** No hex, rgba or font-family literals and no magic numbers outside `src/theme/`. Verify with:
-   `grep -rnE "#[0-9A-Fa-f]{3,8}\b|rgba\(|'Sora_|'Urbanist_" src | grep -v "^src/theme/"` (should print nothing).
+   `grep -rnE "#[0-9A-Fa-f]{3,8}\b|rgba\(|'GeneralSans-|'Inter-" src | grep -v "^src/theme/"` (should print nothing).
 4. **Reuse components** from `@/components` before making new ones. Same action means same component.
 5. **Hierarchy on money screens:** ₹ amount first, USDC second, chain detail last. Solana purple is an accent only.
 6. **Real data or nothing.**

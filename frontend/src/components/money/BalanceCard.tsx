@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     lineHeight: 46,
     letterSpacing: -1,
     color: colors.balanceCard.textPrimary,
-    fontFamily: fonts.sora,
+    fontFamily: fonts.figuresSemibold,
     fontVariant: ['tabular-nums'],
   },
   figuresRow: {

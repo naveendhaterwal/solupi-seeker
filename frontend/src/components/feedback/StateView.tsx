@@ -5,7 +5,7 @@ import { Button } from '../buttons/Button';
 import { Icon } from '../primitives/Icon';
 import { Text } from '../primitives/Text';
 
-type Action = { label: string; onPress?: () => void; icon?: IconName };
+type Action = { label: string; onPress?: () => void; icon?: IconName; loading?: boolean };
 
 type Props = {
   title: string;
@@ -38,7 +38,7 @@ export function StateView({ title, body, icon = 'info', tone = 'neutral', primar
       {children ? <View style={styles.detail}>{children}</View> : null}
       {(primary || secondary) && (
         <View style={styles.actions}>
-          {primary && <Button label={primary.label} icon={primary.icon} onPress={primary.onPress} />}
+          {primary && <Button label={primary.label} icon={primary.icon} loading={primary.loading} disabled={primary.loading} onPress={primary.onPress} />}
           {secondary && <Button kind="secondary" label={secondary.label} icon={secondary.icon} onPress={secondary.onPress} />}
         </View>
       )}

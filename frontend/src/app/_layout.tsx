@@ -28,6 +28,9 @@ export default function RootLayout() {
     [fonts.regular]: require('../../assets/fonts/GeneralSans-Regular.otf'),
     [fonts.medium]: require('../../assets/fonts/GeneralSans-Medium.otf'),
     [fonts.semibold]: require('../../assets/fonts/GeneralSans-Semibold.otf'),
+    // Inter is used for money only (tabular figures).
+    [fonts.figures]: require('@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf'),
+    [fonts.figuresSemibold]: require('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'),
   });
 
   // A server saved in Profile → Server must be in place before the first request.

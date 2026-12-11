@@ -66,8 +66,9 @@ The single reference for how SolUPI looks, reads and moves. Every screen inherit
 
 ## 4. Typography (`src/theme/typography.ts`)
 
-- **General Sans only.** Loaded from `frontend/assets/fonts/GeneralSans-{Regular,Medium,Semibold}.otf`.
-- No tabular digits (General Sans has proportional figures throughout).
+- **General Sans for all UI text.** Loaded from `frontend/assets/fonts/GeneralSans-{Regular,Medium,Semibold}.otf`.
+- **Inter for money only** (`fonts.figures` / `fonts.figuresSemibold`, from `@expo-google-fonts/inter`), always with `fontVariant: ['tabular-nums']`. General Sans has no `tnum` feature, so its digits are proportional and amounts shifted width while typing. Every `amount*` type token already applies this; don't set amount fonts by hand.
+- **Onboarding headline:** `type.headline`, General Sans Semibold 32/38, white, two lines max. Orange stays on the one primary button (90/10 rule).
 
 | Style | Weight and metrics | Use |
 |---|---|---|
