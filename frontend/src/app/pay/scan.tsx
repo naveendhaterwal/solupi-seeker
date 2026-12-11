@@ -172,7 +172,7 @@ export default function ScanScreen() {
       </Screen>
 
       {merchant && (
-        <Animated.View entering={motion.sheetIn} style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]} accessibilityViewIsModal>
+        <Animated.View entering={motion.sheetIn} exiting={motion.sheetOut} style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]} accessibilityViewIsModal>
           <View style={styles.handle} />
           <View style={styles.merchantRow}>
             <Avatar source={merchant.logo} initials={merchant.initials} size={48} />

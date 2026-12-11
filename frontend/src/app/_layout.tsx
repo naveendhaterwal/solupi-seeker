@@ -10,6 +10,7 @@ import { Platform, StyleSheet } from 'react-native';
 import { colors, fonts, motion } from '@/theme';
 import { ToastProvider } from '@/components/feedback/Toast';
 import { PortalProvider } from '@/components/overlays/Portal';
+import { PageEnter } from '@/components/motion/PageEnter';
 import { AppStateProvider } from '@/state/AppState';
 import { WalletProvider } from '@/wallet';
 import { logger } from '@/lib/remoteLogger';
@@ -54,6 +55,8 @@ export default function RootLayout() {
             <ToastProvider>
               <PortalProvider>
                 <Stack
+                  // Web has no native push, so each pushed screen gets the page-enter motion instead.
+                  screenLayout={Platform.OS === 'web' ? ({ children }) => <PageEnter>{children}</PageEnter> : undefined}
                   screenOptions={{
                     headerShown: false,
                     contentStyle: { backgroundColor: colors.bg },

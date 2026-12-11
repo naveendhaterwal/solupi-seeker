@@ -206,7 +206,7 @@ export default function ProcessingScreen() {
     >
       <View style={styles.hero}>
         {failed ? (
-          <ProcessingHalo progress={progressOf(steps)} size={208} />
+          <ProcessingHalo progress={progressOf(steps)} size={208} spinning={false} />
         ) : (
           <PayingDots size={160} />
         )}

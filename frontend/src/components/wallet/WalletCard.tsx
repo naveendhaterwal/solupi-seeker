@@ -7,7 +7,6 @@ import { Text } from '../primitives/Text';
 import { Touchable } from '../primitives/Touchable';
 import { Icon } from '../primitives/Icon';
 import { VerifiedBadge } from '../primitives/VerifiedBadge';
-import { TiltSurface } from '../motion/TiltSurface';
 
 type Props = {
   name: string;
@@ -22,7 +21,7 @@ type Props = {
 /** Wallet identity card per Phase 2: gradient card matching BalanceCard, radius 28, all text lower 60%. */
 export function WalletCard({ name, solName, usdc, inr, onQrPress, verified = true, loaded = true }: Props) {
   return (
-    <TiltSurface style={styles.card}>
+    <View style={styles.card}>
       <Svg style={StyleSheet.absoluteFill}>
         <Defs>
           <RadialGradient id="walRadial" cx="50%" cy="0%" rx="60%" ry="90%" fx="50%" fy="0%">
@@ -60,7 +59,7 @@ export function WalletCard({ name, solName, usdc, inr, onQrPress, verified = tru
         <Text style={styles.usdcHero}>{loaded ? formatUSDC(usdc) : '- USDC'}</Text>
         <Text style={styles.inrSub}>{loaded ? `≈ ${formatINR(inr)}` : '≈ ₹ -'}</Text>
       </View>
-    </TiltSurface>
+    </View>
   );
 }
 

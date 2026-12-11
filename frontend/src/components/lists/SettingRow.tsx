@@ -8,7 +8,7 @@ import { Touchable } from '../primitives/Touchable';
 type Props = {
   label: string;
   icon?: IconName;
-  /** Right-aligned value ("Light", "English", "v1.0.0"). */
+  /** Right-aligned value ("Light", "English", the app version). */
   value?: string;
   /** Leading visual other than an icon (avatar, token logo). */
   leading?: ReactNode;

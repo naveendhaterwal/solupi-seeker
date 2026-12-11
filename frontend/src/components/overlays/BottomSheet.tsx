@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, Dimensions, Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, Extrapolation } from 'react-native-reanimated';
+import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming, Extrapolation } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { BlurView } from 'expo-blur';
@@ -20,9 +20,13 @@ type Props = {
 const DISMISS_DISTANCE = 120;
 
 /**
- * Modal sheet with a grab handle. Opens 400ms / closes 350ms (panel-reveal
- * tokens); drag it down to dismiss, it follows the finger, the backdrop fades
- * with it, and a short drag springs back. Tap the backdrop to close.
+ * Modal sheet with a grab handle. One shared value (`ty`) drives everything, so every motion is
+ * interruptible and starts from wherever the sheet is (interrupt-ui):
+ *  - open: springs up from off-screen (motion.spring.sheet);
+ *  - close (Cancel, backdrop, Back, parent sets visible=false): eases down in duration.medium,
+ *    faster than the open, then unmounts. It stays mounted until then, so the close is seen;
+ *  - drag: follows the finger, flick or 120 px closes, a short drag springs back.
+ * The backdrop's opacity is derived from `ty`, so it always matches the sheet's position.
  */
 export function BottomSheet({ visible, onClose, title, children }: Props) {
   const insets = useSafeAreaInsets();
@@ -30,14 +34,22 @@ export function BottomSheet({ visible, onClose, title, children }: Props) {
   const screenH = Dimensions.get('screen').height;
   const windowH = Dimensions.get('window').height;
   const extraBottom = Platform.OS === 'android' ? Math.max(0, screenH - windowH) : 0;
-  const ty = useSharedValue(0);
+  const ty = useSharedValue(height);
+  // Mounted outlives `visible` by one close animation; cleared when the sheet is off-screen.
+  const [mounted, setMounted] = useState(visible);
+  if (visible && !mounted) setMounted(true);
 
   useEffect(() => {
     if (visible) {
-      ty.set(0);
       Keyboard.dismiss();
+      ty.set(withSpring(0, motion.spring.sheet));
+    } else {
+      ty.set(withTiming(height, { duration: motion.duration.medium, easing: motion.ease.smoothOut }, (done) => {
+        'worklet';
+        if (done) scheduleOnRN(setMounted, false);
+      }));
     }
-  }, [visible, ty]);
+  }, [visible, ty, height]);
 
   // Android back closes the sheet first (what Modal's onRequestClose used to do).
   useEffect(() => {
@@ -93,16 +105,14 @@ export function BottomSheet({ visible, onClose, title, children }: Props) {
   const bottomInset = Math.max(insets.bottom, extraBottom, space.md);
 
   return (
-    visible ? (
+    mounted ? (
       <Portal>
-        <View style={StyleSheet.absoluteFill}>
+        <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
           <View style={[styles.root, { paddingBottom: keyboard }]}>
             {/* Soft depth behind the sheet (antigravity, restrained): a light blur plus tint. */}
-            <Animated.View entering={motion.scrimIn} exiting={motion.scrimOut} style={StyleSheet.absoluteFill}>
-              <Animated.View style={[StyleSheet.absoluteFill, scrimAnim]}>
-                <BlurView intensity={14} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
-                <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
-              </Animated.View>
+            <Animated.View style={[StyleSheet.absoluteFill, scrimAnim]}>
+              <BlurView intensity={14} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+              <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
             </Animated.View>
             {/* Outer layer owns the open/close slide, inner layer owns the drag,
                 so the two transforms never fight. */}

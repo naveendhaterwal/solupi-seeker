@@ -24,6 +24,10 @@ export const layout = {
   rowMinHeight: 56,
   avatar: 44,
   avatarLg: 56,
+  /** Square brand art on Wallet ready: fits a 360-wide phone with the card and both actions above the fold. */
+  heroArt: 200,
+  /** Profile identity mark (avatar or wallet art). */
+  profileMark: 88,
   tabBarHeight: 64,
   navPillWidth: 76,
   hairline: 1,

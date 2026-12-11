@@ -6,7 +6,7 @@ import { NETWORK } from '@/data/mock';
 import { floorTokenAmount, shortAddress } from '@/lib/format';
 import { useAppState } from '@/state/AppState';
 import { useTestFunds } from '@/wallet';
-import { space } from '@/theme';
+import { brandArt, space } from '@/theme';
 
 type Kind = 'invalid-qr' | 'insufficient' | 'failed' | 'not-paid' | 'network' | 'pending' | 'wallet-ready';
 const KINDS: Kind[] = ['invalid-qr', 'insufficient', 'failed', 'not-paid', 'network', 'pending', 'wallet-ready'];
@@ -53,16 +53,18 @@ export default function StateScreen() {
     <Screen header={kind === 'wallet-ready' ? undefined : <AppHeader leading="close" onLeading={home} />} contentStyle={styles.content}>
       {kind === 'wallet-ready' && (
         <StateView
-          tone="success"
-          icon="checkCircle"
-          title="Your Solana wallet is ready"
+          tone="identity"
+          icon="check"
+          art={brandArt.walletReady}
+          artLabel="Rupee tile with SOL, USDC, BONK and JUP coins"
+          title="Your wallet is ready"
           body={devnet
-            ? 'Pay any UPI QR with the tokens you hold: SOL, BONK, JUP, SKR or USDC. Get free test tokens to try it.'
+            ? 'Pay any UPI QR with SOL, BONK, JUP, SKR or USDC.'
             : 'Pay any UPI QR with the tokens you hold. The shop gets rupees.'}
           primary={devnet
             ? { label: funding ? 'Sending test funds…' : 'Get test funds', icon: 'airdrop', loading: funding, onPress: () => void fundAndStart() }
             : { label: 'Continue', icon: 'forward', onPress: finishOnboarding }}
-          secondary={devnet ? { label: 'Skip for now', onPress: finishOnboarding } : undefined}
+          secondary={devnet ? { label: 'Skip for now', quiet: true, onPress: finishOnboarding } : undefined}
         >
           {/* The network is a fact the user must not miss before paying: its own row, not a clause in the body. */}
           <Card>

@@ -114,7 +114,7 @@ export default function SendScreen() {
         footer={
           <View style={styles.sentActions}>
             <Button
-              label="Done"
+              label="Close"
               onPress={() => router.back()}
             />
             {signature ? (

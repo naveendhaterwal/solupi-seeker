@@ -5,12 +5,10 @@ import { Image } from 'expo-image';
 import Svg, { Path } from 'react-native-svg';
 import Animated, {
   createAnimatedComponent,
-  Easing,
   useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
@@ -18,7 +16,7 @@ import { Button, Card, Icon, ProofViewerModal, Screen, Text, Touchable, useToast
 import { getPaymentProofUrl } from '@/api/payments';
 import { formatINR, floorTokenAmount } from '@/lib/format';
 import { formatDate } from '@/lib/dates';
-import { colors, radius, space } from '@/theme';
+import { colors, motion, radius, space } from '@/theme';
 import { PayingDots } from './PayingDots';
 
 const AnimatedPath = createAnimatedComponent(Path);
@@ -66,54 +64,60 @@ export function PaidMotion({
   };
 
   // Reanimated shared values
-  const discScale = useSharedValue(reduce ? 1 : 0);
+  // Never grow from 0 (scale.enter); opacity carries the rest of the entrance.
+  const discScale = useSharedValue(reduce ? 1 : motion.scale.enter);
+  const discOpacity = useSharedValue(reduce ? 1 : 0);
   const ringScale = useSharedValue(reduce ? 1.7 : 1);
   const ringOpacity = useSharedValue(0);
   const checkOffset = useSharedValue(reduce ? 0 : CHECK_LENGTH);
-  const detailsY = useSharedValue(reduce ? 0 : 36);
+  const detailsY = useSharedValue(reduce ? 0 : motion.distance.medium);
   const detailsOpacity = useSharedValue(reduce ? 1 : 0);
 
   useEffect(() => {
-    if (reduce) return;
+    // Haptics aren't motion: reduce-motion users still get the success tap (accessible-animation).
+    if (reduce) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      return;
+    }
+    const { duration, ease } = motion;
 
     // Sequence:
-    // 0ms: dots collapse (duration 240ms)
-    // 220ms: show paid disc, grow with overshoot, fire ring pulse & haptics
-    // 360ms: draw checkmark
-    // 560ms: slide up details block
+    // 0: dots collapse
+    // duration.fast (250): disc enters 0.9 → 1 with an entrance overshoot, ring pulse, haptic
+    // duration.slow (400): check draws
+    // duration.verySlow (500): details rise 12 dp. The footer buttons don't wait: they're usable at once.
 
     const t1 = setTimeout(() => {
       setShowPaidDisc(true);
-      discScale.set(withSpring(1, { damping: 11, stiffness: 220, mass: 0.6 }));
+      discScale.set(withTiming(1, { duration: duration.slow, easing: ease.bounce }));
+      discOpacity.set(withTiming(1, { duration: duration.quick, easing: ease.smoothOut }));
       ringOpacity.set(0.7);
-      ringScale.set(withTiming(1.8, { duration: 450, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
-      ringOpacity.set(withTiming(0, { duration: 450, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
+      ringScale.set(withTiming(1.8, { duration: duration.verySlow, easing: ease.smoothOut }));
+      ringOpacity.set(withTiming(0, { duration: duration.verySlow, easing: ease.smoothOut }));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    }, 220);
+    }, duration.fast);
 
     const t2 = setTimeout(() => {
       checkOffset.set(
-        withTiming(0, {
-          duration: 300,
-          easing: Easing.bezier(0.22, 1, 0.36, 1),
-        })
+        withTiming(0, { duration: duration.fast, easing: ease.smoothOut })
       );
-    }, 360);
+    }, duration.slow);
 
     const t3 = setTimeout(() => {
-      detailsY.set(withTiming(0, { duration: 380, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
-      detailsOpacity.set(withTiming(1, { duration: 380, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
-    }, 540);
+      detailsY.set(withTiming(0, { duration: duration.medium, easing: ease.smoothOut }));
+      detailsOpacity.set(withTiming(1, { duration: duration.medium, easing: ease.smoothOut }));
+    }, duration.verySlow);
 
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);
     };
-  }, [reduce, discScale, ringScale, ringOpacity, checkOffset, detailsY, detailsOpacity]);
+  }, [reduce, discScale, discOpacity, ringScale, ringOpacity, checkOffset, detailsY, detailsOpacity]);
 
   const discAnim = useAnimatedStyle(() => ({
     transform: [{ scale: discScale.get() }],
+    opacity: discOpacity.get(),
   }));
 
   const ringAnim = useAnimatedStyle(() => ({
@@ -146,7 +150,8 @@ export function PaidMotion({
       ? new Date(completedAt).toISOString()
       : completedAt
     : null;
-  const formattedDate = isoDate ? `${formatDate(isoDate)}, UPI` : '30 Oct 26, 9:12 PM, UPI';
+  // Real data or nothing: without a completion time, say only how it was paid.
+  const formattedDate = isoDate ? `${formatDate(isoDate)}, UPI` : 'Paid over UPI';
 
   const tokenDisplay = typeof cryptoAmount === 'number'
     ? `${floorTokenAmount(cryptoAmount, payToken === 'USDC' ? 2 : 4)} ${payToken}`
@@ -167,7 +172,7 @@ export function PaidMotion({
         </Touchable>
       }
       footer={
-        <Animated.View style={[styles.footerRow, detailsAnim]}>
+        <View style={styles.footerRow}>
           <Button
             label="Share"
             kind="secondary"
@@ -175,11 +180,11 @@ export function PaidMotion({
             style={styles.halfBtn}
           />
           <Button
-            label="Done"
+            label="Back to Pay"
             onPress={onDone}
             style={styles.halfBtn}
           />
-        </Animated.View>
+        </View>
       }
     >
       <View style={styles.centerContainer}>

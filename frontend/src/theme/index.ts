@@ -7,6 +7,6 @@ export { radius } from './radius';
 export { shadows } from './shadows';
 export { icons, iconSize, iconStroke } from './icons';
 export type { IconName } from './icons';
-export { logos, brandImages, tokenLogos } from './images';
+export { logos, brandImages, onboardingHeroes, brandArt, tokenLogos } from './images';
 export type { LogoKey, TokenLogoKey } from './images';
 export * as motion from './motion';

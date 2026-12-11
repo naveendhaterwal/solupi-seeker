@@ -93,7 +93,7 @@ export function DemoWalletProvider({ children }: { children: ReactNode }) {
       kind: 'demo',
       status,
       error,
-      user: address ? { id: `demo:${address}`, name: 'Demo user', email: null } : null,
+      user: address ? { id: `demo:${address}`, name: 'Devnet wallet', email: null } : null,
       address,
       hasLocalWallet,
       openWallet,

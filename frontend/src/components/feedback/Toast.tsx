@@ -44,7 +44,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   host: { position: 'absolute', left: 0, right: 0, alignItems: 'center', pointerEvents: 'none', zIndex: 9999 },
+  // Absolute, so a new toast and the previous one's exit overlap instead of stacking and jumping.
   toast: {
+    position: 'absolute',
+    top: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,

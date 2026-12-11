@@ -210,7 +210,7 @@ export function useAppState() {
   return ctx;
 }
 
-/** Display identity for the device wallet ("Demo user"); Home greets with "there". */
+/** Display identity for the device wallet ("Devnet wallet"); Home greets with "there". */
 export function useIdentity() {
   const { wallet } = useAppState();
   const name = wallet.user?.name || wallet.user?.email?.split('@')[0] || 'there';

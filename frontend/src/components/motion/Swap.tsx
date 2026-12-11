@@ -9,7 +9,7 @@ type Props = {
   /** When this changes, the content re-enters. */
   swapKey: string | number | boolean;
   children: ReactNode;
-  /** text: 4px rise, 150ms · icon: scale from 0.25, 250ms · digit: 8px pop with overshoot, 500ms */
+  /** text: 4px rise, 150ms · icon: scale from 0.9, 250ms · digit: 8px pop with overshoot, 500ms */
   kind?: Kind;
   /** Also play on first mount (digits typed into an amount). */
   appear?: boolean;
@@ -17,8 +17,8 @@ type Props = {
 };
 
 const RECIPE = {
-  text: { y: motion.distance.micro, scale: 1, ms: motion.duration.quick, easing: motion.ease.inOut },
-  icon: { y: 0, scale: 0.25, ms: motion.duration.fast, easing: motion.ease.inOut },
+  text: { y: motion.distance.micro, scale: 1, ms: motion.duration.quick, easing: motion.ease.smoothOut },
+  icon: { y: 0, scale: motion.scale.enter, ms: motion.duration.fast, easing: motion.ease.smoothOut },
   digit: { y: motion.distance.base, scale: 1, ms: motion.duration.verySlow, easing: motion.ease.digit },
 } as const;
 

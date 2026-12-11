@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SolanaGlyph, SolUPILogo, Text } from '@/components';
 import { useAppState } from '@/state/AppState';
-import { colors, radius, space } from '@/theme';
+import { colors, motion, radius, space } from '@/theme';
 
-const SPLASH_MS = 1800;
+/** Shortest the brand moment shows; routing waits longer only while the wallet restores (apple-design: never make people wait for decoration). */
+const SPLASH_MS = motion.duration.verySlow;
 
 /** Brand moment: logo, promise, a quiet progress hairline, then sign-in or Home. */
 export default function SplashScreen() {
@@ -22,7 +23,7 @@ export default function SplashScreen() {
   const progress = useSharedValue(0);
 
   useEffect(() => {
-    progress.set(withTiming(1, { duration: reduce ? 0 : SPLASH_MS - 200, easing: Easing.out(Easing.quad) }));
+    progress.set(withTiming(1, { duration: reduce ? 0 : SPLASH_MS, easing: motion.ease.smoothOut }));
     const t = setTimeout(() => setMinTimePassed(true), SPLASH_MS);
     return () => clearTimeout(t);
   }, [progress, reduce]);
@@ -33,13 +34,14 @@ export default function SplashScreen() {
     router.replace(signedIn ? '/home' : '/onboarding');
   }, [minTimePassed, restoring, signedIn, dispatch]);
 
-  const bar = useAnimatedStyle(() => ({ width: `${progress.get() * 100}%` }));
+  // scaleX from the left edge, not width: transform only, no layout pass per frame.
+  const bar = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
 
   return (
     <View style={styles.root} accessibilityLabel="SolUPI. Scan, pay, done. Loading">
       <StatusBar style="light" />
 
-      <Animated.View entering={FadeIn.duration(500)} style={[styles.center, { paddingTop: insets.top }]}>
+      <Animated.View entering={FadeIn.duration(motion.duration.verySlow)} style={[styles.center, { paddingTop: insets.top }]}>
         <SolUPILogo layout="vertical" size={120} showTrademark />
         <Text variant="caption" tone="secondary" align="center" style={styles.tagline}>
           Scan, pay, done.
@@ -62,7 +64,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl, marginBottom: '34%' },
   tagline: { letterSpacing: 4, lineHeight: 24 },
   track: { width: 96, height: 2, borderRadius: radius.pill, backgroundColor: colors.hairline, overflow: 'hidden' },
-  fill: { height: '100%', backgroundColor: colors.action.primary },
+  fill: { width: '100%', height: '100%', backgroundColor: colors.action.primary, transformOrigin: 'left' },
   powered: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs },
   solana: { letterSpacing: 2 },
 });

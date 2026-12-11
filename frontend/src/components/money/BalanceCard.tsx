@@ -2,7 +2,6 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, RadialGradient, LinearGradient, Stop, Rect } from 'react-native-svg';
 import type { SharedValue } from 'react-native-reanimated';
 import { colors, fonts, radius, space } from '@/theme';
-import { TiltSurface } from '../motion/TiltSurface';
 import { Swap } from '../motion/Swap';
 import { formatINR, formatUSDC } from '@/lib/format';
 import { Icon } from '../primitives/Icon';
@@ -31,7 +30,7 @@ type Props = {
  */
 export function BalanceCard({ inr, usdc, rate, network, onNetworkPress, actions, hidden, onToggleHidden, loaded = true }: Props) {
   return (
-    <TiltSurface style={styles.card}>
+    <View style={styles.card}>
       <Svg style={StyleSheet.absoluteFill}>
         <Defs>
           <RadialGradient id="balRadial" cx="50%" cy="0%" rx="60%" ry="90%" fx="50%" fy="0%">
@@ -102,7 +101,7 @@ export function BalanceCard({ inr, usdc, rate, network, onNetworkPress, actions,
           )}
         </View>
       </View>
-    </TiltSurface>
+    </View>
   );
 }
 

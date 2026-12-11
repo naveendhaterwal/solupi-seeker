@@ -5,14 +5,12 @@ import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { Avatar, Button, Card, Icon, QRCodeCard, ScannerFrame, Text } from '@/components';
-import { parties } from '@/data/mock';
-import { formatINR } from '@/lib/format';
+import { Button, Text, Touchable } from '@/components';
 import { logger } from '@/lib/remoteLogger';
 import { useAppState } from '@/state/AppState';
-import { colors, layout, logos, motion, radius, space, tokenLogos, type IconName } from '@/theme';
+import { colors, layout, motion, onboardingHeroes, radius, space } from '@/theme';
 
-type Page = { title: string; body: string; Art: (p: { play: boolean }) => ReactNode };
+type Page = { title: string; body: string; alt: string };
 
 export default function OnboardingScreen() {
   const { width } = useWindowDimensions();
@@ -22,25 +20,28 @@ export default function OnboardingScreen() {
   const pager = useRef<ScrollView>(null);
   const [index, setIndex] = useState(0);
   // Each slide's motion plays once, the first time it becomes the active page.
-  const [played, setPlayed] = useState<ReadonlySet<number>>(() => new Set([0]));
   // Horizontal pages don't inherit the pager's height, so measure it once.
   const [pageHeight, setPageHeight] = useState(0);
+  // The hero is square and full-bleed, shrunk only on short screens. Every page uses the same size,
+  // so the three crops sit edge to edge and the ribbon stays continuous mid-swipe.
+  const [artHeight, setArtHeight] = useState(0);
+  const heroSize = artHeight ? Math.min(width, artHeight) : width;
 
   const PAGES: Page[] = [
     {
       title: 'Your crypto.\nIndia’s UPI network.',
       body: 'Pay any UPI QR in India straight from your Solana wallet.',
-      Art: PathArt,
+      alt: 'A wallet with coins, the start of a ribbon that runs through the next slides',
     },
     {
       title: 'Scan any\nUPI QR.',
       body: 'Scan the shop’s QR and see the amount in rupees before you approve.',
-      Art: ScanArt,
+      alt: 'A UPI QR code inside scanner corners, on the same ribbon',
     },
     {
       title: 'Pay with\nany token.',
       body: 'Use SOL, BONK, JUP, SKR or USDC while the shop gets rupees over UPI.',
-      Art: PreviewCard,
+      alt: 'Token coins landing on a rupee tile, where the ribbon ends'
     },
   ];
 
@@ -76,15 +77,33 @@ export default function OnboardingScreen() {
     }
   };
 
+  const isLast = index === PAGES.length - 1;
+  const goTo = (page: number) => {
+    pager.current?.scrollTo({ x: page * width, animated: true });
+    setIndex(page);
+  };
+
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = Math.round(e.nativeEvent.contentOffset.x / width);
     setIndex(next);
-    setPlayed((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
   };
 
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar style="light" />
+      {/* Top bar (reference layout): page dots centred, Skip on the right until the last page. */}
+      <View style={styles.top}>
+        <View style={styles.dots} accessibilityLabel={`Page ${index + 1} of ${PAGES.length}`}>
+          {PAGES.map((p, i) => (
+            <View key={p.title} style={[styles.dot, i === index && styles.dotActive]} />
+          ))}
+        </View>
+        {!isLast && (
+          <Touchable style={styles.skip} onPress={() => goTo(PAGES.length - 1)} accessibilityRole="button" accessibilityLabel="Skip to connect wallet">
+            <Text variant="label" tone="secondary">Skip</Text>
+          </Touchable>
+        )}
+      </View>
 
       <ScrollView
         ref={pager}
@@ -100,36 +119,44 @@ export default function OnboardingScreen() {
         {PAGES.map((p, i) => (
           <View key={p.title} style={[styles.page, { width, height: pageHeight || undefined }]} accessibilityLabel={`Step ${i + 1} of ${PAGES.length}`}>
             {/* One colour: orange belongs to the Connect button only (90/10 rule). */}
-            <Text variant="headline" accessibilityRole="header" numberOfLines={2}>
+            <Text variant="headline" accessibilityRole="header" numberOfLines={2} align="center">
               {p.title}
             </Text>
-            <Text variant="body" tone="secondary" style={styles.body}>
+            <Text variant="body" tone="secondary" align="center" style={styles.body}>
               {p.body}
             </Text>
-            <View style={styles.artWrap}>
-              <p.Art play={played.has(i)} />
+            <View style={styles.artWrap} onLayout={i === 0 ? (e) => setArtHeight(e.nativeEvent.layout.height) : undefined}>
+              {/* Only the first hero settles in: on later pages the swipe itself is the motion, so a fade there
+                  would slide in a blank hole first (interrupt-ui). */}
+              <Reveal play kind={i === 0 ? 'settle' : 'none'}>
+                <Image source={onboardingHeroes[i]} style={{ width, height: heroSize }} contentFit="cover" accessibilityLabel={p.alt} />
+              </Reveal>
             </View>
           </View>
         ))}
       </ScrollView>
 
       <View style={styles.bottom}>
-        <View style={styles.dots} accessibilityLabel={`Page ${index + 1} of ${PAGES.length}`}>
-          {PAGES.map((p, i) => (
-            <View key={p.title} style={[styles.dot, i === index && styles.dotActive]} />
-          ))}
-        </View>
-        {/* The wallet action is on the first screen; the pages above are an optional swipe-through. */}
+        {/* Next → Next → Connect wallet. Orange appears only on the last page's wallet action. */}
         <View style={styles.signIn}>
-          <Button
-            label={createLabel}
-            icon="wallet"
-            loading={busy}
-            disabled={busy}
-            onPress={open}
-            accessibilityLabel={`${createLabel} on Solana devnet`}
-          />
-          {errorText ? (
+          {isLast ? (
+            <Button
+              label={createLabel}
+              icon="wallet"
+              loading={busy}
+              disabled={busy}
+              onPress={open}
+              style={styles.cta}
+              accessibilityLabel={`${createLabel} on Solana devnet`}
+            />
+          ) : (
+            <Button label="Next" kind="secondary" onPress={() => goTo(index + 1)} style={styles.cta} accessibilityLabel={`Next, page ${index + 2} of ${PAGES.length}`} />
+          )}
+          {!isLast ? (
+            <Text variant="caption" tone="secondary" align="center">
+              {' '}
+            </Text>
+          ) : errorText ? (
             <Text variant="caption" color={colors.status.error.fg} align="center" accessibilityLiveRegion="polite">
               {errorText}
             </Text>
@@ -145,100 +172,6 @@ export default function OnboardingScreen() {
         </View>
       </View>
     </SafeAreaView>
-  );
-}
-
-/** Page 1: where the money goes, drawn with the app's own icon discs. */
-function PathArt({ play }: { play: boolean }) {
-  const steps: { icon: IconName; title: string; detail: string; primary?: boolean }[] = [
-    { icon: 'wallet', title: 'Any token in your wallet', detail: 'SOL, BONK, JUP, SKR or USDC' },
-    { icon: 'scan', title: 'SolUPI', detail: 'Converts and settles', primary: true },
-    { icon: 'store', title: '₹ to any UPI merchant', detail: 'Over UPI' },
-  ];
-  return (
-    <View style={styles.pathWrap} accessible accessibilityLabel="Any token in your wallet, through SolUPI, to rupees at any UPI merchant">
-      <Card style={styles.path}>
-      {steps.map((st, i) => (
-        <Reveal key={st.title} play={play} kind="step" delay={i * motion.duration.stagger * 2}>
-          <View style={styles.pathRow}>
-            {/* The SolUPI disc settles in last: it is the step this app owns. */}
-            <Reveal play={play} kind={st.primary ? 'settle' : 'none'} delay={steps.length * motion.duration.stagger * 2}>
-              <View style={[styles.pathDisc, st.primary && styles.pathDiscPrimary]}>
-                <Icon name={st.icon} color={st.primary ? colors.selected.onSolid : colors.text.primary} />
-              </View>
-            </Reveal>
-            <View style={styles.flex}>
-              <Text variant="bodyMedium">{st.title}</Text>
-              <Text variant="caption" tone="secondary">{st.detail}</Text>
-            </View>
-          </View>
-          {i < steps.length - 1 && <View style={styles.pathLine} />}
-        </Reveal>
-      ))}
-      </Card>
-    </View>
-  );
-}
-
-/** Page 2: the scanner frame from the Scan screen around a real UPI-style QR. */
-function ScanArt({ play }: { play: boolean }) {
-  return (
-    <View style={styles.scanArt} accessible accessibilityLabel="A UPI QR inside the SolUPI scanner frame">
-      <Reveal play={play} kind="settle">
-        <ScannerFrame size={SCAN_SIZE}>
-          <View style={styles.scanQr}>
-            <QRCodeCard value="upi://pay?pa=merchant@upi&pn=Example%20Store" size={SCAN_QR} />
-          </View>
-        </ScannerFrame>
-      </Reveal>
-    </View>
-  );
-}
-
-/** Page 3: a slice of the confirm screen, built from the same components and labelled as an example. No prices: those are live on Confirm. */
-const PAY_WITH: { symbol: string; logo: keyof typeof tokenLogos }[] = [
-  { symbol: 'SOL', logo: 'sol' },
-  { symbol: 'BONK', logo: 'bonk' },
-  { symbol: 'JUP', logo: 'jup' },
-  { symbol: 'USDC', logo: 'usdc' },
-];
-
-function PreviewCard({ play }: { play: boolean }) {
-  const cafe = parties.solupiCafe;
-  return (
-    <View style={styles.previewWrap} accessible accessibilityLabel={`Example: pay ${formatINR(1000)} to ${cafe.name} with SOL, BONK, JUP, SKR or USDC`}>
-      <Text variant="micro" tone="secondary" style={styles.example}>Example</Text>
-      <Card style={styles.preview}>
-        <View style={styles.previewHead}>
-          <Avatar initials={cafe.initials} size={layout.avatar + 4} />
-          <View style={styles.flex}>
-            <Text variant="bodyMedium">{cafe.name}</Text>
-            <Text variant="caption" tone="secondary">
-              {cafe.upiId}
-            </Text>
-          </View>
-          <Image source={logos.upiWordmark} style={styles.upi} contentFit="contain" accessible={false} />
-        </View>
-        <View style={styles.previewRule} />
-        <Text variant="amountL">{formatINR(1000)}</Text>
-        <View style={styles.quoteLine}>
-          <Text variant="caption" tone="secondary">Pay with</Text>
-          {PAY_WITH.map((t, i) => (
-            // The first chip reads as the picked token, in the same ivory as the real picker.
-            <Reveal key={t.symbol} play={play} kind={i === 0 ? 'lift' : 'none'} delay={motion.duration.quick}>
-              <View style={[styles.payChip, i === 0 && styles.payChipSelected]}>
-                <Image source={tokenLogos[t.logo]} style={styles.payChipLogo} accessible={false} />
-                <Text variant="captionMedium">{t.symbol}</Text>
-              </View>
-            </Reveal>
-          ))}
-          <View style={styles.payChip}>
-            <Avatar size={PAY_LOGO} initials="SK" />
-            <Text variant="captionMedium">SKR</Text>
-          </View>
-        </View>
-      </Card>
-    </View>
   );
 }
 
@@ -269,45 +202,22 @@ function Reveal({ play, kind, delay = 0, style, children }: { play: boolean; kin
   );
 }
 
-const PAY_LOGO = 18;
-const SCAN_SIZE = 248;
-const SCAN_QR = 176;
+const CTA_WIDTH = 240;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
+  top: { height: layout.headerHeight, alignItems: 'center', justifyContent: 'center', paddingHorizontal: layout.screenX },
+  skip: { position: 'absolute', right: layout.screenX - space.sm, minHeight: layout.touch, minWidth: layout.touch, paddingHorizontal: space.sm, alignItems: 'center', justifyContent: 'center' },
+  // Same width on every page, centred: the button swaps label (Next → Connect wallet) without the layout jumping.
+  cta: { alignSelf: 'center', width: CTA_WIDTH },
   hidden: { opacity: 0 },
   // Top → headline 32 (no empty header bar), headline → body 12, body → visual 24 (rad-spacing).
-  page: { paddingHorizontal: layout.screenX, paddingTop: space.xxl },
-  body: { marginTop: space.sm, maxWidth: 340 },
+  page: { paddingHorizontal: layout.screenX, paddingTop: space.xl, alignItems: 'center' },
+  body: { marginTop: space.sm, maxWidth: 300 },
   // The one visual is centred in the space left between the text and the dots, so there is no dead band.
-  artWrap: {
-    flex: 1,
-    minHeight: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: space.xl,
-  },
-  pathWrap: { alignSelf: 'stretch' },
-  // Ivory-tinted 1dp edge (ChatGPT 90/10 pass): marks the SolUPI flow without filling it.
-  path: { padding: space.lg, borderColor: colors.ivoryTint },
-  pathRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  pathDisc: { width: layout.avatar, height: layout.avatar, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.hairline },
-  // Ivory, not orange: orange belongs to the one button. Ivory is the 10% that marks "this is SolUPI" / "selected".
-  pathDiscPrimary: { backgroundColor: colors.selected.solid, borderColor: colors.selected.solid },
-  pathLine: { width: layout.hairline * 2, height: space.lg, marginLeft: layout.avatar / 2 - layout.hairline, backgroundColor: colors.hairline },
-  scanArt: { alignItems: 'center', justifyContent: 'center' },
-  scanQr: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },
-  example: { marginBottom: space.xs, letterSpacing: 1 },
-  previewWrap: { alignSelf: 'stretch' },
-  preview: { gap: space.sm, padding: space.md },
-  quoteLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.xs },
-  payChip: { flexDirection: 'row', alignItems: 'center', gap: space.xxs, paddingHorizontal: space.xs, paddingVertical: space.xxs, borderRadius: radius.pill, backgroundColor: colors.chip },
-  payChipSelected: { borderWidth: 1, borderColor: colors.selected.border, backgroundColor: colors.selected.bg },
-  payChipLogo: { width: PAY_LOGO, height: PAY_LOGO, borderRadius: PAY_LOGO / 2 },
-  previewRule: { height: layout.hairline, backgroundColor: colors.ivoryTint },
-  previewHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  upi: { width: 56, height: 22 },
+  // Full-bleed (cancels the page gutter) so each crop meets the next at the screen edge.
+  artWrap: { flex: 1, minHeight: 0, alignSelf: 'stretch', marginHorizontal: -layout.screenX, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   bottom: {
     paddingHorizontal: layout.screenX,
     paddingBottom: space.md,

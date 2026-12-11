@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { colors, radius } from '@/theme';
+import { colors, motion, radius } from '@/theme';
 import { SolUPILogo } from '../brand/SolUPILogo';
 
 type Props = {
@@ -13,23 +13,22 @@ type Props = {
   center?: ReactNode;
   /** light: white disc for third-party logos. */
   disc?: 'dark' | 'light';
+  /** false for a stopped state (payment failed): a turning arc reads as "still loading". */
+  spinning?: boolean;
 };
 
 /**
  * Processing visual from the reference: dark SolUPI disc,
  * with an orange progress arc on a hairline track that grows and turns.
  */
-export function ProcessingHalo({ size = 220, progress, center, disc: discTone = 'dark' }: Props) {
+export function ProcessingHalo({ size = 220, progress, center, disc: discTone = 'dark', spinning = true }: Props) {
   const reduce = useReducedMotion();
   const spin = useSharedValue(0);
-  const shown = useSharedValue(progress);
 
   useEffect(() => {
-    if (!reduce) spin.set(withRepeat(withTiming(1, { duration: 3200, easing: Easing.linear }), -1, false));
-  }, [spin, reduce]);
-  useEffect(() => {
-    shown.set(withTiming(progress, { duration: 600 }));
-  }, [progress, shown]);
+    if (!reduce && spinning) spin.set(withRepeat(withTiming(1, { duration: motion.duration.spin, easing: Easing.linear }), -1, false));
+    else spin.set(0);
+  }, [spin, reduce, spinning]);
 
   const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.get() * 360}deg` }] }));
 
@@ -39,7 +38,7 @@ export function ProcessingHalo({ size = 220, progress, center, disc: discTone = 
   const disc = size * 0.5;
 
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}>
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessibilityRole={spinning ? 'progressbar' : undefined} accessibilityValue={spinning ? { min: 0, max: 100, now: Math.round(progress * 100) } : undefined}>
       <View style={[styles.ring, { width: size, height: size }]} />
       <View style={[styles.ring, { width: size * 0.82, height: size * 0.82 }]} />
       <View style={[styles.glow, { width: disc * 1.32, height: disc * 1.32 }]} />

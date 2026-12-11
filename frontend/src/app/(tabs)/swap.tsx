@@ -265,11 +265,11 @@ export default function SwapScreen() {
 
           <View style={styles.doneActions}>
             <Button
-              label="Done"
+              label="Back to swap"
               kind="primary"
               size="lg"
               onPress={resetSwap}
-              accessibilityLabel="Done"
+              accessibilityLabel="Back to swap"
             />
             <Button
               label="View on Solana Explorer"

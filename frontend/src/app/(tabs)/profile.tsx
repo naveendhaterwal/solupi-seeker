@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { getSgt } from '@/api/market';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import Constants from 'expo-constants';
+import { Image } from 'expo-image';
 import {
   AboutSheet,
   Avatar,
@@ -23,7 +25,7 @@ import { NETWORK } from '@/data/mock';
 import { getApiUrl } from '@/lib/apiUrl';
 import { shortAddress } from '@/lib/format';
 import { useAppState, useIdentity } from '@/state/AppState';
-import { colors, radius, space } from '@/theme';
+import { brandArt, colors, layout, radius, space } from '@/theme';
 
 /**
  * Profile tab (screen 18):
@@ -33,11 +35,14 @@ import { colors, radius, space } from '@/theme';
  *   1. Wallet and security -> shortAddress
  *   2. Network -> Solana devnet
  *   3. Hide balances -> Off / On
- *   4. About SolUPI -> v1.0.0
+ *   4. About SolUPI -> app version from app.json
  *   5. Help and support
  *   6. Server -> backend host, web only (the app ships with its server built in)
  * - Button: Log out (destructive red text pill, opens Log out sheet screen 30)
  */
+/** From app.json via expo-constants, so the About row can't drift from the build (anti-slop C6). */
+const APP_VERSION = `v${Constants.expoConfig?.version ?? '?'}`;
+
 export default function ProfileScreen() {
   const { prefs, dispatch, wallet } = useAppState();
   const me = useIdentity();
@@ -87,7 +92,10 @@ export default function ProfileScreen() {
       <View style={styles.body}>
         {/* Identity Hero */}
         <View style={styles.identity}>
-          <Avatar initials={me.initials} size={88} />
+          {/* A device test wallet has no person behind it: show a wallet, not placeholder initials (anti-slop V13). */}
+          {me.demo
+            ? <Image source={brandArt.profileWallet} style={styles.walletArt} contentFit="contain" accessibilityLabel="Wallet on this phone" />
+            : <Avatar initials={me.initials} size={layout.profileMark} />}
           <View style={styles.nameBlock}>
             <Text variant="title" color={colors.text.primary} align="center">
               {me.name}
@@ -140,7 +148,7 @@ export default function ProfileScreen() {
             accessibilityLabel="About SolUPI"
           >
             <Text variant="bodyMedium" color={colors.text.primary}>About SolUPI</Text>
-            <Text variant="body" color={colors.text.secondary}>v1.0.0</Text>
+            <Text variant="body" color={colors.text.secondary}>{APP_VERSION}</Text>
           </Touchable>
 
           <View style={styles.divider} />
@@ -222,6 +230,8 @@ const styles = StyleSheet.create({
   body: {
     gap: space.xxl,
   },
+  /** Unclipped square (a circle would cut the wallet's corners); its ground is colors.bg, the page colour. */
+  walletArt: { width: layout.profileMark, height: layout.profileMark },
   identity: {
     alignItems: 'center',
     gap: space.md,

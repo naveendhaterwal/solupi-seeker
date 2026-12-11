@@ -1,3 +1,4 @@
+import { Easing as RNEasing } from 'react-native';
 import { Easing, FadeIn, FadeOut, Keyframe, ReduceMotion, SlideInDown, SlideOutDown, css as reanimatedCss, cubicBezier, type WithSpringConfig } from 'react-native-reanimated';
 
 /**
@@ -22,6 +23,10 @@ export const duration = {
   slow: 400,
   verySlow: 500,
   scannerSweep: 2200,
+  /** One turn of a loading arc. */
+  spin: 3200,
+  /** One cycle of an ambient loading loop (dots, skeleton). */
+  loop: 4000,
 } as const;
 
 export const ease = {
@@ -46,6 +51,8 @@ export const css = {
 } as const;
 
 export const distance = {
+  /** Selected-chip lift. */
+  lift: 2,
   micro: 4,
   /** How far a commit button's face sinks onto its edge when pressed (CRED-style plunk). */
   plunk: 4,
@@ -54,6 +61,8 @@ export const distance = {
   medium: 12,
   toast: 16,
   large: 30,
+  /** Success check's Y-bob start. */
+  success: 40,
 } as const;
 
 export const scale = {
@@ -63,6 +72,8 @@ export const scale = {
   tiny: 0.99,
   /** Framer-style whileTap on buttons and tiles. */
   press: 0.97,
+  /** Smallest an entering element starts at (never scale 0). */
+  enter: 0.9,
 } as const;
 
 /** Physical springs for direct manipulation (Framer-Motion feel). */
@@ -82,7 +93,7 @@ export const sheet = {
 } as const;
 
 /** Delay for the i-th item of a staggered group, capped so the tail never lags. */
-export function staggerDelay(index: number, step: number = 25, cap = 120) {
+export function staggerDelay(index: number, step: number = duration.stagger, cap = 240) {
   return Math.min(index * step, cap);
 }
 
@@ -126,6 +137,11 @@ export const scrimOut = FadeOut.duration(duration.fast).reduceMotion(RM);
  * animations on web), and play once — re-renders don't restart them.
  */
 export const keyframes = {
+  /** transitions.dev #08 page side-by-side: the entering page slides 8 px from the right and fades in. */
+  page: reanimatedCss.keyframes({
+    from: { opacity: 0, transform: [{ translateX: distance.base }] },
+    to: { opacity: 1, transform: [{ translateX: 0 }] },
+  }),
   /** texts-reveal: rise 12px + fade. */
   rise: reanimatedCss.keyframes({
     from: { opacity: 0, transform: [{ translateY: distance.medium }] },
@@ -138,17 +154,26 @@ export const keyframes = {
   }),
   /** Onboarding visual settling into place: 0.97 → 1 with a fade. */
   settle: reanimatedCss.keyframes({
-    from: { opacity: 0, transform: [{ scale: 0.97 }] },
+    from: { opacity: 0, transform: [{ scale: scale.medium }] },
     to: { opacity: 1, transform: [{ scale: 1 }] },
   }),
   /** Selected chip: 2dp lift + fade. */
   lift: reanimatedCss.keyframes({
-    from: { opacity: 0, transform: [{ translateY: 2 }] },
+    from: { opacity: 0, transform: [{ translateY: distance.lift }] },
     to: { opacity: 1, transform: [{ translateY: 0 }] },
   }),
   /** success-check: fade + rotate upright + Y-bob. */
   success: reanimatedCss.keyframes({
-    from: { opacity: 0, transform: [{ translateY: 40 }, { rotate: '-12deg' }, { scale: 0.9 }] },
+    from: { opacity: 0, transform: [{ translateY: distance.success }, { rotate: '-12deg' }, { scale: scale.enter }] },
     to: { opacity: 1, transform: [{ translateY: 0 }, { rotate: '0deg' }, { scale: 1 }] },
   }),
+} as const;
+
+/**
+ * Tab switch (transitions.dev #08 page side-by-side). Bottom tabs animate with React Native's own
+ * Animated, which needs RN's Easing, not Reanimated's; same smooth-out curve, same 250 ms.
+ */
+export const tabTransition = {
+  animation: 'timing',
+  config: { duration: duration.fast, easing: RNEasing.bezier(0.22, 1, 0.36, 1) },
 } as const;
