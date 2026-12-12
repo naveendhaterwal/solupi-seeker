@@ -6,6 +6,8 @@ export const paymentsRouter = Router();
 
 paymentsRouter.post('/', c.create);
 paymentsRouter.get('/', c.list);
+// Before '/:id', or Express would read "latest-proof" as a payment ID.
+paymentsRouter.get('/latest-proof', c.latestProof);
 paymentsRouter.get('/:id', c.get);
 paymentsRouter.get('/:id/proof', c.getProof);
 paymentsRouter.post('/:id/cancel', c.cancel);

@@ -93,3 +93,10 @@ export async function getProof(req: Request, res: Response) {
   res.setHeader('Cache-Control', 'private, max-age=3600');
   res.send(proof.buffer);
 }
+
+/** Newest confirmed Solana signature, for the website's proof card. Public, cached 60 s at the edge. */
+export async function latestProof(_req: Request, res: Response) {
+  const proof = await payments.getLatestProof();
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+  res.json({ proof, cluster: 'devnet' });
+}

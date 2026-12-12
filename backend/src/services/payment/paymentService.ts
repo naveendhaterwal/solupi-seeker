@@ -156,6 +156,25 @@ export async function listPaymentsForWallet(walletAddress: string, limit = 50): 
   return rows.map((r) => r.payment);
 }
 
+export type LatestProof = { signature: string; at: string };
+
+/** Public proof for the website: the newest payment whose Solana leg is confirmed.
+ *  Only the signature and time, which are public on chain anyway; never the wallet, amount or UPI ID. */
+export function toLatestProof(row: Pick<Payment, 'solanaTxSignature' | 'createdAt'> | undefined): LatestProof | null {
+  if (!row?.solanaTxSignature) return null;
+  return { signature: row.solanaTxSignature, at: row.createdAt.toISOString() };
+}
+
+export async function getLatestProof(): Promise<LatestProof | null> {
+  const [row] = await db
+    .select({ solanaTxSignature: payments.solanaTxSignature, createdAt: payments.createdAt })
+    .from(payments)
+    .where(eq(payments.solanaStatus, 'CONFIRMED'))
+    .orderBy(desc(payments.createdAt))
+    .limit(1);
+  return toLatestProof(row);
+}
+
 /** Looks up the time the payment entered WAITING_FOR_UPI from its append-only events. */
 export async function getWaitingForUpiSince(id: string): Promise<string | null> {
   const [row] = await db
