@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { cancelPayment, createPayment, type Payment } from '@/api/payments';
 import { getGuard, type GuardResult } from '@/api/market';
 import { DEVNET_USDC_MINT, SOL_MINT } from '@/wallet/tokens';
-import { Avatar, BottomSheet, Button, Card, DetailRow, Divider, Icon, Screen, SpendGuardRow, Text, Touchable } from '@/components';
+import { Avatar, BottomSheet, Button, Card, Divider, Icon, Screen, SpendGuardRow, Text, Touchable } from '@/components';
 import { Swap } from '@/components/motion/Swap';
 import { calculateFeeInr, floorTokenAmount, formatINR, formatRate, inrToUsdc, formatTokenAmount, tokenDisplayDigits } from '@/lib/format';
 import { resolvePartyVisual } from '@/lib/brands';
@@ -24,6 +24,15 @@ const matchesToken = (p: Payment, token: string) =>
   (p.payToken ?? 'USDC') === payKind(token) && (payKind(token) !== 'SPL' || p.payMint === token);
 const tokenDigits = tokenDisplayDigits;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/** A token's logo, or its initials when it has none: the same mark wherever the token appears. */
+function TokenMark({ logo, symbol, size }: { logo: ImageSourcePropType | null; symbol: string; size: number }) {
+  return logo ? (
+    <Image source={logo} style={{ width: size, height: size, borderRadius: radius.pill }} accessibilityIgnoresInvertColors />
+  ) : (
+    <Avatar size={size} initials={symbol.slice(0, 2)} />
+  );
+}
 
 export default function ConfirmScreen() {
   const params = useLocalSearchParams<{ token?: string }>();
@@ -309,20 +318,20 @@ export default function ConfirmScreen() {
         ) : null}
       </View>
 
-      {/* 1. Rupees first: what the shop gets. */}
+      {/* 1. Rupees first: what the shop gets. The only large text on the screen. */}
       <View style={styles.hero}>
         <Text variant="amountHero" color={colors.text.primary} accessibilityRole="header" accessibilityLabel={`Paying ${formatINR(inrAmount)} to ${draftParty.name}`}>
           {formatINR(inrAmount)}
         </Text>
-        <Text variant="body" color={colors.text.secondary}>
+        <Text variant="bodySMedium" color={colors.text.secondary}>
           over UPI
         </Text>
       </View>
 
       <View style={styles.cards}>
-        {/* 2. Who gets it, once. */}
+        {/* 2. To and from, in one card: who gets it, then what pays for it. */}
         <Card padded={false} style={styles.card}>
-          <View style={styles.payeeRow}>
+          <View style={styles.row}>
             <Avatar size={layout.avatar} visual={resolvePartyVisual(draftParty.upiId, draftParty.name)} />
             <View style={styles.grow}>
               <Text variant="bodySemibold" color={colors.text.primary} numberOfLines={1}>
@@ -344,17 +353,14 @@ export default function ConfirmScreen() {
               <Icon name="close" size={20} color={colors.text.secondary} />
             </Touchable>
           </View>
-        </Card>
-
-        {/* 3. What you pay with: token, balance, and Spend Guard's verdict on that token. */}
-        <Card padded={false} style={styles.card}>
+          <View style={styles.rowDivider}><Divider /></View>
           <Touchable
             onPress={() => setPayWithSheetOpen(true)}
             accessibilityRole="button"
             accessibilityLabel={`Pay with ${symbol}${testToken ? ', devnet test token' : ''}, balance ${fromBalance} ${symbol}. Tap to change token.`}
-            style={styles.payWithRow}
+            style={styles.row}
           >
-            {fromLogo ? <Image source={fromLogo} style={styles.tokenLogo} /> : <Avatar size={layout.avatar} initials={symbol.slice(0, 2)} />}
+            <TokenMark logo={fromLogo} symbol={symbol} size={layout.avatar} />
             <View style={styles.grow}>
               <Text variant="bodySemibold" color={colors.text.primary}>
                 {testToken ? `${symbol} (test)` : symbol}
@@ -363,51 +369,66 @@ export default function ConfirmScreen() {
                 {`Balance ${fromBalance} ${symbol}`}
               </Text>
             </View>
-            <Icon name="chevronDown" size={20} color={colors.text.secondary} />
+            <View style={styles.iconButton}>
+              <Icon name="chevronRight" size={20} color={colors.text.secondary} />
+            </View>
           </Touchable>
-          <Divider />
-          <View style={styles.inset}>
-            <SpendGuardRow guard={guard} loading={guardLoading} inset />
-            {feeFree && token !== 'USDC' ? (
-              <Text variant="captionMedium" color={colors.status.success.fg} style={styles.perk}>
-                {hasSgt ? 'Seeker owner: no swap fee' : 'Seeker perk: 0% fee with SKR'}
-              </Text>
-            ) : null}
-          </View>
         </Card>
 
-        {/* 4. The total in tokens, its rupee worth, the fee and the lock. Chain detail stays folded. */}
+        {/* 3. Spend Guard's verdict on that token: one tinted line, tap for the reasons. */}
+        <View>
+          <SpendGuardRow guard={guard} loading={guardLoading} chip />
+          {feeFree && token !== 'USDC' ? (
+            <Text variant="captionMedium" color={colors.status.success.fg} style={styles.perk}>
+              {hasSgt ? 'Seeker owner: no swap fee' : 'Seeker perk: 0% fee with SKR'}
+            </Text>
+          ) : null}
+        </View>
+
+        {/* 4. What you spend: token total with its icon, its rupee worth, the price lock, the fee. */}
         <Card padded={false} style={styles.card}>
           <View style={styles.totalBlock}>
-            <Text variant="caption" color={colors.text.secondary}>
-              You pay
-            </Text>
-            <Swap swapKey={`${token}:${totalTokenAmount}`} kind="text">
-              <Text variant="amountCard" color={colors.text.primary}>
-                {loading && !quoted ? '—' : `${totalTokenAmount} ${symbol}`}
+            <View style={styles.totalHead}>
+              <Text variant="captionMedium" color={colors.text.secondary}>
+                You pay
               </Text>
-            </Swap>
+              {quoted ? (
+                <View
+                  style={[styles.lockChip, quoteExpired && styles.lockChipExpired]}
+                  accessibilityLiveRegion="polite"
+                  accessibilityLabel={quoteExpired ? 'Price expired' : `Price locked for ${mmss(secondsLeft)}`}
+                >
+                  <Icon name="lock" size={12} color={quoteExpired ? colors.status.warning.fg : colors.text.accent} />
+                  <Text variant="micro" color={quoteExpired ? colors.status.warning.fg : colors.text.accent}>
+                    {quoteExpired ? 'Expired' : mmss(secondsLeft)}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            <View style={styles.totalAmount}>
+              <TokenMark logo={fromLogo} symbol={symbol} size={space.xl} />
+              <Swap swapKey={`${token}:${totalTokenAmount}`} kind="text">
+                <Text variant="amountCard" color={colors.text.primary} numberOfLines={1} adjustsFontSizeToFit>
+                  {loading && !quoted ? '—' : `${totalTokenAmount} ${symbol}`}
+                </Text>
+              </Swap>
+            </View>
             {totalInr > 0 ? (
-              <Text variant="body" color={colors.text.secondary}>
+              <Text variant="captionMedium" color={colors.text.secondary}>
                 {`≈ ${formatINR(totalInr)} incl. all fees`}
               </Text>
             ) : null}
           </View>
-          <Divider />
-          <View style={styles.inset}>
-            <DetailRow label={feeFree && token !== 'USDC' ? 'SolUPI fee' : 'SolUPI fee (0.5%, min ₹1)'} value={formatINR(feeInr)} />
-            {quoted ? (
-              <View style={styles.lockRow} accessibilityLiveRegion="polite">
-                <Text variant="body" tone="secondary">
-                  {quoteExpired ? 'Price expired' : 'Price locked'}
-                </Text>
-                <Text variant="amountM" color={quoteExpired ? colors.status.warning.fg : colors.text.primary}>
-                  {quoteExpired ? 'Refresh' : mmss(secondsLeft)}
-                </Text>
-              </View>
-            ) : null}
+          <View style={styles.rowDivider}><Divider /></View>
+          <View style={styles.feeRow}>
+            <Text variant="caption" color={colors.text.secondary}>
+              {feeFree && token !== 'USDC' ? 'SolUPI fee' : 'SolUPI fee (0.5%, min ₹1)'}
+            </Text>
+            <Text variant="amountS" color={colors.text.primary}>
+              {formatINR(feeInr)}
+            </Text>
           </View>
-          <Divider />
+          <View style={styles.rowDivider}><Divider /></View>
           <Touchable
             onPress={() => setDetailsOpen((o) => !o)}
             accessibilityRole="button"
@@ -415,7 +436,7 @@ export default function ConfirmScreen() {
             accessibilityLabel={detailsOpen ? 'Hide payment details' : 'Show payment details'}
             style={styles.detailsToggle}
           >
-            <Text variant="bodyMedium" color={colors.text.primary}>
+            <Text variant="bodySMedium" color={colors.text.primary}>
               Details
             </Text>
             <View style={detailsOpen ? styles.flipped : undefined}>
@@ -424,15 +445,21 @@ export default function ConfirmScreen() {
           </Touchable>
           {detailsOpen ? (
             <View style={styles.details}>
-              <DetailRow
-                label={token === 'USDC' ? 'Rate' : 'Effective rate'}
-                value={formatRate(symbol, token === 'USDC' ? effectiveRate : token === 'SOL' ? solRate : splRate)}
-              />
-              <DetailRow
-                label="Route"
-                value={token === 'USDC' ? 'USDC → UPI' : `${symbol} → USDC → UPI`}
-              />
-              <DetailRow label="Network fee" value={token === 'USDC' ? '~0.000005 SOL' : '~0.00001 SOL'} />
+              {[
+                [token === 'USDC' ? 'Rate' : 'Effective rate', formatRate(symbol, token === 'USDC' ? effectiveRate : token === 'SOL' ? solRate : splRate)],
+                ['Route', token === 'USDC' ? 'USDC → UPI' : `${symbol} → USDC → UPI`],
+                ['Network fee', token === 'USDC' ? '~0.000005 SOL' : '~0.00001 SOL'],
+              ].map(([label, value]) => (
+                // Same row as the fee above: one label size, one value size across the whole card.
+                <View key={label} style={styles.detailRow}>
+                  <Text variant="caption" color={colors.text.secondary}>
+                    {label}
+                  </Text>
+                  <Text variant="amountS" color={colors.text.primary}>
+                    {value}
+                  </Text>
+                </View>
+              ))}
               <Text variant="caption" color={colors.text.secondary}>
                 {testToken ? `Price data by CoinGecko · ${testToken.label}` : 'Price data by CoinGecko'}
               </Text>
@@ -556,20 +583,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   hero: {
-    alignItems: 'center',
     gap: space.xxs,
     paddingHorizontal: layout.screenX,
     paddingTop: space.xs,
-    paddingBottom: space.xxl,
+    paddingBottom: space.xl,
   },
   cards: {
-    gap: space.md,
+    gap: space.sm,
     paddingHorizontal: layout.screenX,
   },
   card: {
     overflow: 'hidden',
   },
-  payeeRow: {
+  // Every row in every card: 16 in from the card edge, 56 tall, icon and text 12 apart.
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
@@ -578,13 +605,8 @@ const styles = StyleSheet.create({
     paddingRight: space.xxs,
     paddingVertical: space.sm,
   },
-  payWithRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    minHeight: layout.rowMinHeight,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
+  rowDivider: {
+    marginHorizontal: space.md,
   },
   grow: {
     flex: 1,
@@ -597,34 +619,59 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tokenLogo: {
-    width: layout.avatar,
-    height: layout.avatar,
-    borderRadius: radius.pill,
-  },
-  inset: {
-    paddingHorizontal: space.md,
-    paddingVertical: space.xxs,
-  },
   perk: {
-    paddingBottom: space.sm,
+    paddingTop: space.xs,
+    paddingHorizontal: space.md,
   },
   totalBlock: {
     gap: space.xxs,
     padding: space.md,
   },
-  lockRow: {
+  totalHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: space.xs,
+  },
+  lockChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xxs,
+    paddingHorizontal: space.xs,
+    paddingVertical: space.xxs,
+    borderRadius: radius.pill,
+    backgroundColor: colors.chip,
+  },
+  lockChipExpired: {
+    backgroundColor: colors.status.warning.bg,
+  },
+  totalAmount: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingTop: space.xxs,
+  },
+  feeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+    minHeight: layout.touch,
+    paddingHorizontal: space.md,
   },
   detailsToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: layout.touch,
-    paddingHorizontal: space.md,
+    paddingLeft: space.md,
+    paddingRight: space.sm,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+    minHeight: layout.buttonHeightSm - space.sm,
   },
   flipped: {
     transform: [{ rotate: '180deg' }],
