@@ -20,10 +20,10 @@ The single reference for how SolUPI looks, reads and moves. Every screen inherit
 
 ## 2. Brand
 
-- **Mark:** the white ribbon mark (`assets/images/brand/ribbon.png`, 613×970), a clean geometric ribbon folded in sharp perspective.
-- **Wordmark:** "Sol" and "UPI" set in General Sans Semibold with tight tracking.
+- **Mark (since v1.0.5):** the split-stadium "S", orange `#F4773B` on `#0B0B0B`. Vector paths live in `src/components/brand/logoPaths.ts`; app icon, adaptive icon, splash and favicon are generated from them (`scripts/assets/`, `scripts/logo/`). The old ribbon (`assets/images/brand/ribbon.png`) is retired.
+- **No wordmark for now.** A generic wordmark next to the mark read as "two logos" and AI-made; one brand element per screen. A custom wordmark is future work (`docs/brand/future/`).
 - **Component:** `SolUPILogo`, with `variant` set to `full` or `mark`, `tone` set to `color`, `mono-dark` or `mono-light`, and `layout` set to `horizontal` or `vertical`.
-- **Use the mark** for the app icon, compact headers, and processing discs. **Use the full logo** for splash, onboarding, and receipts.
+- **Use the mark** everywhere, including the launch screen: `<SolUPILogo variant="mark" size={layout.splashMark} />` (60), no tagline.
 - **Solana glyph:** `SolanaGlyph`, single-colour `#9945FF`. Solana purple is an accent only: the Solana glyph, wallet identity, and network tags. It never fills buttons, cards, navigation, or backgrounds.
 
 ---
@@ -32,25 +32,27 @@ The single reference for how SolUPI looks, reads and moves. Every screen inherit
 
 | Token | Hex / Value | Use |
 |---|---|---|
-| `bg` | `#0C0C0C` | Primary app canvas |
-| `card` | `#141414` | Content cards, grouped rows, inputs |
-| `raised` | `#1E1E1E` | Elevated cards, secondary action fills |
-| `hairline` | `#262626` | Card and row hairline borders |
+| `bg` | `#0B0B0B` | Primary app canvas |
+| `card` | `#191919` | Content cards, grouped rows, inputs |
+| `raised` | `#222222` | Elevated cards, secondary action fills |
+| `hairline` | `#2C2C2C` | Card and row hairline borders |
 | `band` | `#161A1E` | Section strip (Quick pay, recent) |
 | `chip` | `#1E2022` | Filter chips, stat chips |
 | `navDisc` | `#2A2C2E` | Inactive tab navigation disc |
 | `quickBlue` | `#2D8DFE` | Quick pay UPI ID disc |
 | `quickGreen` | `#5BCA6B` | Quick pay Upload QR disc |
-| `action.primary` | `#FF6A24` | Primary action button, central Pay disc |
+| `action.primary` | `#F4773B` (pressed `#DC6530`) | Primary action button, central Pay disc. Never encodes status |
 | `action.onPrimary` | `#0A0A0A` | Ink label and icon on primary action |
 | `disabled` | `#454447` | Disabled button background |
 | `disabledLabel` | `#AFAEB1` | Disabled button label |
-| `text.primary` | `#F3F3F3` | Content text, high-contrast headings |
-| `text.secondary` | `#9A9A9A` | Labels, subtitles, captions (meets 4.5:1 AA) |
+| `text.primary` | `#FFFFFF` | Content text, high-contrast headings |
+| `text.secondary` | `#929292` | Labels, subtitles, captions (meets 4.5:1 AA) |
 | `text.muted` | `#8A8A8A` | Placeholders and disabled only (3:1) |
-| `status.success.fg` | `#3FB97A` | Success text and icons |
+| `status.success.fg` | `#82C99A` | Success text and icons |
 | `status.warning.fg` | `#F5C451` | Warning text and icons |
-| `status.error.fg` | `#F87171` | Error text and icons |
+| `status.error.fg` | `#E87979` | Error text and icons |
+| `ivory` / `ivoryTint` | `#F3EBDD` / `#282621` | Warm Ivory, the third brand colour (~10%): selected states only, never body text |
+| `solana` | `#9945FF` | Accent only: Solana glyph, network tags |
 
 **Avatar Tints (bg / fg):**
 - `#3E1A06` / `#FF8A3A`
@@ -95,16 +97,16 @@ The single reference for how SolUPI looks, reads and moves. Every screen inherit
 
 ## 5. Space, radius, elevation
 
-- **Spacing scale:** `xxs 4`, `xs 8`, `sm 12`, `md 16`, `lg 20`, `xl 24`, `xxl 32`, `x3 40`, `x4 48`, `x5 64`. Screen gutter is 20-24.
+- **Spacing scale:** `xxs 4`, `xs 8`, `sm 12`, `md 16`, `lg 20`, `xl 24`, `xxl 32`, `x3 40`, `x4 48`, `x5 64`. Screen gutter is 24.
 - **Radius tokens:** input 10, row/tile 14, card 20–24, sheet top 28, pill 999.
-- **Surfaces:** canvas (`#0C0C0C`) → card (`#141414`) → raised (`#1E1E1E`). Surfaces are delineated by `#262626` hairline borders.
+- **Surfaces:** canvas (`#0B0B0B`) → card (`#191919`) → raised (`#222222`). Surfaces are delineated by `#2C2C2C` hairline borders.
 
 ---
 
 ## 6. Icons & Imagery
 
 - **Lucide icons:** stroke 1.8, round joins, semantic names in `src/theme/icons.ts`.
-- **Token logos:** real PNG logos in `frontend/assets/images/tokens/` (`usdc`, `sol`, `usdt`, `jup`, `bonk`).
+- **Token logos:** real PNG logos in `frontend/assets/images/tokens/` (`usdc`, `sol`, `usdt`, `jup`, `bonk`). SKR has no logo yet and falls back to letters.
 - **No AI-style visuals:** no 3D illustrations, stock photos, glow, or glassmorphism.
 
 ---
@@ -114,9 +116,9 @@ The single reference for how SolUPI looks, reads and moves. Every screen inherit
 - **Tabs (Slice style):** Wallet · Swap · **[Pay]** · Activity · Profile.
   - The app opens on **Pay** (`home` route, keypad).
   - Floating circular discs with NO text labels.
-  - Inactive side tabs: 46pt discs in `navDisc` (`#2A2C2E`) with light icons (`#F3F3F3`).
+  - Inactive side tabs: 46pt discs in `navDisc` (`#2A2C2E`) with light icons (`#FFFFFF`).
   - Active side tab: 46pt white disc (`#FFFFFF`) with ink icon (`#0A0A0A`).
-  - Pay tab: 64pt orange disc (`#FF6A24`) with ink scan icon (`#0A0A0A`).
+  - Pay tab: 64pt orange disc (`#F4773B`) with ink scan icon (`#0A0A0A`).
     - On the Pay screen, it features a 3pt white ring, and tapping it pushes `/pay/scan`.
 - **Home (Pay Keypad):**
   - Top bar: "Pay with USDC ⌄", help disc, user initials avatar disc.

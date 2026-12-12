@@ -6,15 +6,17 @@ Scan any UPI QR in India and pay it with a Solana token, priced in rupees by Coi
 
 Built for **Long Tail: Seeker Mobile Apps with CoinGecko Data** (Superteam × CoinGecko, December 2026).
 
-![Pay keypad, token picker, wallet and profile](docs/design/ivory-final.png)
-
-**What's real and what's simulated:** see [docs/REAL_VS_SIMULATED.md](docs/REAL_VS_SIMULATED.md). Payments are real Solana **devnet** transactions; the rupee payout to the merchant is simulated in judge mode.
-
 ## Install the APK
 
-Download `solupi-seeker-v1.0.2.apk` from the [v1.0.2 release](https://github.com/naveendhaterwal/solupi-seeker/releases/tag/v1.0.2) and install it on an Android phone (Seeker or any Android 10+). The release notes list its SHA-256.
+Download **`solupi-seeker-v1.0.5.apk`** from the [latest release](https://github.com/naveendhaterwal/solupi-seeker/releases/latest) and install it on an Android phone (Seeker or any Android 10+). The release lists the APK's SHA-256.
 
 You also need a wallet that speaks Mobile Wallet Adapter on devnet: **Fake Wallet** (from the [Mobile Wallet Adapter repo](https://github.com/solana-mobile/mobile-wallet-adapter)) or a wallet such as Phantom or Solflare switched to devnet.
+
+| Pay | Confirm | Receipt | Activity |
+|---|---|---|---|
+| <img src="docs/readme/pay.png" alt="Pay keypad: ₹250, about 0.0481 SOL including the fee" width="190"> | <img src="docs/readme/confirm.png" alt="Confirm: pay ₹50 with test BONK, Spend Guard safe to spend, price locked" width="190"> | <img src="docs/readme/receipt.png" alt="Receipt: paid ₹50 to Test Chai Stall, Solana transaction and simulated UPI reference" width="190"> | <img src="docs/readme/activity.png" alt="Activity: one ₹50 payment to Test Chai Stall" width="190"> |
+
+**What's real and what's simulated:** see [docs/REAL_VS_SIMULATED.md](docs/REAL_VS_SIMULATED.md). Payments are real Solana **devnet** transactions; the rupee payout to the merchant is simulated in judge mode. Screens above use test tokens and the sample QR below.
 
 ## Try it in 3 minutes (judges)
 
@@ -49,7 +51,7 @@ Every call goes through the backend with a Pro API key that never ships in the a
 - **Mobile Wallet Adapter** connects the wallet and signs every payment. SolUPI never holds your private key.
 - **One atomic transaction per payment** (devnet): your token → the SolUPI desk, the desk's USDC → the treasury for the exact quoted amount, and a memo with the payment ID. The desk partially signs; you sign and pay the network fee. Either every leg lands or none does.
 - **The backend verifies on-chain** before it marks a payment paid: the signer, the exact USDC to the treasury, at least the locked token amount to the desk, and the memo (`backend/src/services/solana/verify.ts`).
-- **Seeker perks:** holding a Seeker Genesis Token (checked read-only on mainnet with `@solana-mobile/skr-genesis-token`) shows a Seeker badge, and paying with **SKR** costs no desk fee.
+- **Seeker perks:** holding a Seeker Genesis Token (checked read-only on mainnet with `@solana-mobile/skr-genesis-token`) shows a Seeker badge and removes the desk fee on any token; if the check takes longer than 2.5 s it fails closed to the normal 0.5% fee. Paying with **SKR** costs no desk fee for anyone. Profile shows your `.skr` name (`@solana-mobile/skr-domain`).
 - **Devnet test tokens:** BONK, JUP and SKR exist as devnet mints priced as their mainnet tokens. The app labels them "devnet test token · priced as …" everywhere.
 
 ## What was built from 1 December 2026

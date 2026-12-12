@@ -1,7 +1,7 @@
 # Hackathon checklist (one page)
 
 Track: Long Tail · Seeker Mobile Apps with CoinGecko Data. **Submit by 15 Dec 2026, 20:00 IST.**
-Updated 12 Dec. Tick a box only after it's checked (phone, web or code), not when it's "written".
+Updated 13 Dec. Tick a box only after it's checked (phone, web or code), not when it's "written".
 
 ## Done
 
@@ -23,14 +23,14 @@ Updated 12 Dec. Tick a box only after it's checked (phone, web or code), not whe
 - [x] **Seeker ID** code: `GET /api/seeker/profile` (official `@solana-mobile/skr-domain`), name on Profile. Checked on mainnet: alice.skr's wallet → "alice.skr" + Genesis Token
 - [x] **Genesis Token perk** code: server charges a Seeker owner 0% on any token, fails closed to 0.5% after 2.5 s; Pay and Confirm estimates match. 122 backend tests + app tests pass
 - [x] DB migration `0005_seeker_fee` applied, API deployed and checked live (alice.skr wallet → name + Genesis Token)
-- [x] Website: real v1.0.4 screenshots in hero and proof card (local, not deployed)
-- [ ] Website 3D phone → Seeker. Official 3D file is Cinema 4D (`Seeker_Final.c4d`), not web-ready. Plan: official press renders ("Seeker Images") instead. Needs download OK
+- [x] Website: real v1.0.5 screenshots in How it works, live latest-proof card, Download APK pill; deployed to sol-upi-v3.vercel.app (`ce15704`, `60a45d1`)
+- [ ] (dropped: real screenshots used instead) Website 3D phone → Seeker. Official 3D file is Cinema 4D (`Seeker_Final.c4d`), not web-ready. Plan: official press renders ("Seeker Images") instead. Needs download OK
 
 ## Pending: needs you
 
 - [ ] **CoinGecko key form**: closes **12 Dec 23:59 UTC** (today, 05:29 IST 13 Dec)
 - [x] **Logo**: split-stadium "S" (orange on #0B0B0B), vector in `logoPaths.ts`; app icons, splash, favicon; launch screen is mark-only. Custom wordmark idea saved in `docs/brand/future/`
-- [ ] Approve website commit + deploy (sol-upi-landing-page → Vercel)
+- [x] Approve website commit + deploy (sol-upi-landing-page → Vercel)
 - [ ] Top up the faucet's devnet USDC
 - [ ] Make `solupi-seeker` public (after the secret scan below)
 - [ ] Record the demo video (≤ 3:00, real phone; script in `DEMO_SCRIPT.md`)
@@ -39,9 +39,9 @@ Updated 12 Dec. Tick a box only after it's checked (phone, web or code), not whe
 
 ## Pending: Claude / Antigravity
 
-- [ ] v1.0.5 APK (new logo + Seeker ID + perk): tagged, CI building; then install on phone
-- [ ] Secret scan of git history (`gitleaks git --redact -v .`) before the repo goes public
-- [ ] README: 3–4 current screenshots/GIFs, "Install the APK" at the top
+- [x] v1.0.5 APK (new logo + Seeker ID + perk): on GitHub Releases, installed on the phone (icon and splash not yet checked on the phone)
+- [x] Secret scan of git history: gitleaks over all refs, 13 Dec: no leaks; no PEM or byte-array keys, no keyed RPC URLs
+- [x] README: 4 current screenshots, "Install the APK" (v1.0.5, latest release) at the top
 - [ ] dApp Store assets: 512 icon, banner, screenshots (after the logo)
 - [ ] SKR has no logo in "Pay with" (shows "SK"): official "SKR Token Logo" is in the Seeker press kit
 - [ ] ~30 s "Waiting for wallet approval" delay: find the cause
