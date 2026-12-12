@@ -8,7 +8,7 @@ Built for **Long Tail: Seeker Mobile Apps with CoinGecko Data** (Superteam × Co
 
 ## Install the APK
 
-Download **`solupi-seeker-v1.0.5.apk`** from the [latest release](https://github.com/naveendhaterwal/solupi-seeker/releases/latest) and install it on an Android phone (Seeker or any Android 10+). The release lists the APK's SHA-256.
+Download **`solupi-seeker-v1.0.6.apk`** from the [latest release](https://github.com/naveendhaterwal/solupi-seeker/releases/latest) and install it on an Android phone (Seeker or any Android 10+). The release lists the APK's SHA-256.
 
 You also need a wallet that speaks Mobile Wallet Adapter on devnet: **Fake Wallet** (from the [Mobile Wallet Adapter repo](https://github.com/solana-mobile/mobile-wallet-adapter)) or a wallet such as Phantom or Solflare switched to devnet.
 

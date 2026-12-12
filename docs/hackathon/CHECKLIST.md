@@ -28,10 +28,10 @@ Updated 13 Dec. Tick a box only after it's checked (phone, web or code), not whe
 
 ## Pending: needs you
 
-- [ ] **CoinGecko key form**: closes **12 Dec 23:59 UTC** (today, 05:29 IST 13 Dec)
+- [x] **CoinGecko key form**: filled; API key received (lives only in the backend env)
 - [x] **Logo**: split-stadium "S" (orange on #0B0B0B), vector in `logoPaths.ts`; app icons, splash, favicon; launch screen is mark-only. Custom wordmark idea saved in `docs/brand/future/`
 - [x] Approve website commit + deploy (sol-upi-landing-page → Vercel)
-- [ ] Top up the faucet's devnet USDC
+- [ ] Top up the faucet: 13 Dec it had 0.70 SOL, 0 USDC (gives 0.5 SOL a claim, so about one judge). Desk 1.03 SOL, 3.32 USDC
 - [ ] Make `solupi-seeker` public (after the secret scan below)
 - [ ] Record the demo video (≤ 3:00, real phone; script in `DEMO_SCRIPT.md`)
 - [ ] X posts #2 (clip) and #3 (full video)
@@ -42,8 +42,8 @@ Updated 13 Dec. Tick a box only after it's checked (phone, web or code), not whe
 - [x] v1.0.5 APK (new logo + Seeker ID + perk): on GitHub Releases, installed on the phone (icon and splash not yet checked on the phone)
 - [x] Secret scan of git history: gitleaks over all refs, 13 Dec: no leaks; no PEM or byte-array keys, no keyed RPC URLs
 - [x] README: 4 current screenshots, "Install the APK" (v1.0.5, latest release) at the top
-- [ ] dApp Store assets: 512 icon, banner, screenshots (after the logo)
-- [ ] SKR has no logo in "Pay with" (shows "SK"): official "SKR Token Logo" is in the Seeker press kit
-- [ ] ~30 s "Waiting for wallet approval" delay: find the cause
+- [x] dApp Store assets: 512 icon, banner, screenshots (after the logo)
+- [~] SKR logo: official press-kit mark added in code (uncommitted), ships in v1.0.6
+- [~] ~30 s wallet delay: payment_events show it is inside the wallet hand-off (backend under 2 s); confirm with adb logcat on the phone
 - [ ] Judge dry run on a clean install following only the README
 - [ ] App shortcut "Scan & Pay" (nice to have)

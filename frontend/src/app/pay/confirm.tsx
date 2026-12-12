@@ -1,20 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { cancelPayment, createPayment, type Payment } from '@/api/payments';
 import { getGuard, type GuardResult } from '@/api/market';
 import { DEVNET_USDC_MINT, SOL_MINT } from '@/wallet/tokens';
-import { Avatar, BottomSheet, Button, Icon, Screen, SpendGuardRow, Text, Touchable } from '@/components';
+import { Avatar, BottomSheet, Button, Card, DetailRow, Divider, Icon, Screen, SpendGuardRow, Text, Touchable } from '@/components';
 import { Swap } from '@/components/motion/Swap';
-import { formatDate } from '@/lib/dates';
 import { calculateFeeInr, floorTokenAmount, formatINR, formatRate, inrToUsdc, formatTokenAmount, tokenDisplayDigits } from '@/lib/format';
 import { resolvePartyVisual } from '@/lib/brands';
 import { logger } from '@/lib/remoteLogger';
 import { useAppState } from '@/state/AppState';
 import { useSeeker, useTokens } from '@/wallet';
 import { findTestToken } from '@/wallet/testTokens';
-import { colors, fonts, layout, radius, space, tokenLogos } from '@/theme';
+import { colors, layout, radius, space, tokenLogos } from '@/theme';
 
 /** How long a quoted price stays valid on Confirm. After this the user must refresh before paying. */
 const PRICE_LOCK_MS = 120_000;
@@ -28,7 +27,7 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, 
 
 export default function ConfirmScreen() {
   const params = useLocalSearchParams<{ token?: string }>();
-  const { draft, draftParty, usdc, sol, rate, wallet, transactions, dispatch, balanceLoaded } = useAppState();
+  const { draft, draftParty, usdc, sol, rate, wallet, dispatch, balanceLoaded } = useAppState();
 
   const [loading, setLoading] = useState(false);
   // 'USDC', 'SOL' or a devnet test-token mint.
@@ -47,6 +46,8 @@ export default function ConfirmScreen() {
   const isSkr = testToken?.symbol === 'SKR';
   const feeFree = isSkr || hasSgt;
   const [payWithSheetOpen, setPayWithSheetOpen] = useState(false);
+  // Chain detail (rate, route, network fee) is folded away: rupees and the token total come first.
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const creatingRef = useRef(false);
 
   const inrAmount = draft?.amountInr ?? 0;
@@ -115,22 +116,6 @@ export default function ConfirmScreen() {
   const neededAmount = token === 'USDC' ? usdcCharged : token === 'SOL' ? solCharged : splCharged;
   const notEnough = balanceLoaded && neededAmount > 0 && heldAmount < neededAmount;
 
-
-  // Past payment hint from history for the selected payee
-  const pastTx = useMemo(() => {
-    if (!draftParty) return undefined;
-    return transactions.find(
-      (t) =>
-        t.status === 'completed' &&
-        (t.partyId === draftParty.upiId ||
-          t.merchantName === draftParty.name ||
-          (draftParty.id && t.partyId === draftParty.id)),
-    );
-  }, [transactions, draftParty]);
-
-  const pastPaymentText = pastTx
-    ? `${formatINR(pastTx.amountInr)} paid on ${formatDate(pastTx.at)}`
-    : null;
 
   // Create the payment (the server quote) on mount and when the token changes.
   // The answer belongs to the screen, not to one effect run: an effect re-run while the request is in flight
@@ -268,7 +253,15 @@ export default function ConfirmScreen() {
         ? floorTokenAmount(sol, 4)
         : formatTokenAmount(heldTest?.amount ?? 0, tokenDigits(heldTest?.amount ?? 0));
   const fromLogo = token === 'USDC' ? tokenLogos.usdc : token === 'SOL' ? tokenLogos.sol : (heldTest?.logo ?? null);
-  const vpaSub = bankOrProvider ? `${draftParty.upiId}, ${bankOrProvider}` : draftParty.upiId;
+  const vpaSub = bankOrProvider ? `${draftParty.upiId} · ${bankOrProvider}` : draftParty.upiId;
+  // What the tokens you send are worth in rupees, fees included: the one total a payer checks.
+  const totalInr =
+    token === 'USDC'
+      ? inrAmount + feeInr
+      : token === 'SOL'
+        ? (liveSolInr > 0 && solCharged > 0 ? solCharged * liveSolInr : 0)
+        : (heldTest?.inrPrice && splCharged > 0 ? splCharged * heldTest.inrPrice : 0);
+  const payLabel = blocked || notEnough ? 'Pick another token' : loading ? 'Preparing quote…' : quoteExpired ? 'Refresh price' : 'Confirm payment';
 
   return (
     <Screen
@@ -279,7 +272,7 @@ export default function ConfirmScreen() {
       footer={
         <View style={styles.actionSection}>
           <Button
-            label={blocked || notEnough ? 'Pick another token' : loading ? 'Preparing quote...' : quoteExpired ? 'Refresh price' : `Pay ${totalTokenAmount} ${symbol}`}
+            label={payLabel}
             commit
             onPress={handlePay}
             // "Pick another token" is an action that needs no quote, so it works while one loads; Pay waits for the quote.
@@ -289,59 +282,24 @@ export default function ConfirmScreen() {
                 ? `Spend Guard blocked ${symbol}. Pick another token`
                 : notEnough
                   ? `Not enough ${symbol}. Pick another token`
-                  : quoteExpired ? 'Price expired. Refresh price' : `Pay ${totalTokenAmount} ${symbol}`
+                  : quoteExpired
+                    ? 'Price expired. Refresh price'
+                    : `Confirm payment of ${formatINR(inrAmount)} to ${draftParty.name}, paying ${totalTokenAmount} ${symbol}`
             }
           />
-
           {notEnough ? (
             <Text variant="captionMedium" color={colors.status.warning.fg} align="center" accessibilityLiveRegion="polite">
               {`You have ${fromBalance} ${symbol}. This payment needs ${totalTokenAmount}.`}
             </Text>
-          ) : quoted ? (
-            <Text
-              variant="captionMedium"
-              color={quoteExpired ? colors.status.warning.fg : colors.text.secondary}
-              align="center"
-              accessibilityLiveRegion="polite"
-            >
-              {quoteExpired ? 'Price expired. Refresh to see the current price.' : `Price locked · ${mmss(secondsLeft)}`}
-            </Text>
           ) : null}
-
-          {testToken && heldTest?.inrPrice && splCharged > 0 ? (
-            <Text variant="captionMedium" color={colors.text.secondary} align="center">
-              {`≈ ${formatINR(splCharged * heldTest.inrPrice)} worth of test ${symbol}, incl. all fees`}
-            </Text>
-          ) : null}
-
-          {token === 'SOL' ? (
-            <Text variant="captionMedium" color={colors.text.secondary} align="center">
-              {/* What the SOL you send is worth at the live price: includes the cent round-up and the 0.5% swap fee. */}
-              {liveSolInr > 0 && solCharged > 0 ? `≈ ${formatINR(solCharged * liveSolInr)} worth of SOL, incl. all fees` : 'Includes all fees'}
-            </Text>
-          ) : null}
-
-          <Text variant="caption" color={colors.text.secondary} align="center" style={styles.footnote}>
-            {token === 'USDC'
-              ? 'Your USDC is sent on Solana, then the shop is paid in rupees over UPI.'
-              : `Your ${symbol} is swapped to USDC on Solana, then the shop is paid in rupees over UPI.`}
-          </Text>
         </View>
       }
     >
-      {/* Header */}
+      {/* Header: back, and the Seeker perk badge when it applies. The amount is the hero below, not the title. */}
       <View style={styles.header}>
-        <Touchable
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Back to edit payee"
-          style={styles.backButton}
-        >
+        <Touchable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back to edit payee" style={styles.backButton}>
           <Icon name="back" size={24} color={colors.text.primary} />
         </Touchable>
-        <Text variant="title" color={colors.text.primary} style={styles.headerTitle}>
-          {`Pay ₹${inrAmount}`}
-        </Text>
         {hasSgt ? (
           <View style={styles.seekerBadge} accessibilityRole="text" accessibilityLabel="Seeker owner">
             <Text variant="micro" color={colors.text.primary}>
@@ -351,147 +309,136 @@ export default function ConfirmScreen() {
         ) : null}
       </View>
 
-      {/* From Row */}
-      <Touchable
-        onPress={() => setPayWithSheetOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel={`From: ${symbol}, ${fromBalance} ${symbol}${testToken ? ', devnet test token' : ''}. Tap to change token.`}
-        style={styles.fromRow}
-      >
-        <View style={styles.fromLeft}>
-          <Text variant="body" color={colors.text.secondary}>
-            From:{' '}
-          </Text>
-          {fromLogo ? <Image source={fromLogo} style={styles.tokenIcon} /> : null}
-          <Text variant="bodyMedium" color={colors.text.primary} style={styles.tokenText}>
-            {`${fromBalance} ${symbol}${testToken ? ' (test)' : ''}`}
-          </Text>
-        </View>
-        <Icon name="chevronDown" size={20} color={colors.text.secondary} />
-      </Touchable>
-
-      <SpendGuardRow guard={guard} loading={guardLoading} />
-
-      {feeFree && token !== 'USDC' ? (
-        <Text variant="captionMedium" color={colors.status.success.fg} style={styles.perk}>
-          {hasSgt ? 'Seeker owner: no swap fee' : 'Seeker perk: 0% fee with SKR'}
+      {/* 1. Rupees first: what the shop gets. */}
+      <View style={styles.hero}>
+        <Text variant="amountHero" color={colors.text.primary} accessibilityRole="header" accessibilityLabel={`Paying ${formatINR(inrAmount)} to ${draftParty.name}`}>
+          {formatINR(inrAmount)}
         </Text>
-      ) : null}
-
-      {/* To Row */}
-      <View style={styles.toRow}>
-        <View style={styles.toLeft}>
-          <Text variant="body" color={colors.text.secondary}>
-            To:{' '}
-          </Text>
-          <Text variant="body" color={colors.text.primary} numberOfLines={1} style={styles.toText}>
-            {draftParty.upiId}
-          </Text>
-        </View>
-        <Touchable
-          onPress={() => {
-            dispatch({ type: 'clearPayee' });
-            router.replace({
-              pathname: '/pay/to',
-              params: { amount: draft.amountInr.toString(), token, clearUpi: 'true' },
-            });
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Clear UPI payee"
-          style={styles.toClearButton}
-        >
-          <Icon name="close" size={20} color={colors.text.secondary} />
-        </Touchable>
+        <Text variant="body" color={colors.text.secondary}>
+          over UPI
+        </Text>
       </View>
 
-      {/* Selected Payee Row */}
-      <View style={styles.payeeRow}>
-        <Avatar
-          size={48}
-          visual={resolvePartyVisual(draftParty.upiId, draftParty.name)}
-        />
-        <View style={styles.payeeMeta}>
-          <Text variant="section" color={colors.text.primary} numberOfLines={1}>
-            {draftParty.name}
-          </Text>
-          <Text variant="caption" color={colors.text.secondary} numberOfLines={1}>
-            {vpaSub}
-          </Text>
-          {pastPaymentText ? (
-            <Text variant="caption" color={colors.status.success.fg}>
-              {pastPaymentText}
-            </Text>
-          ) : null}
-        </View>
-      </View>
-
-      {/* Breakdown Card */}
-      {/* Rupees first, then the token, then chain detail (money-screen hierarchy). */}
-      <View style={styles.breakdownCard}>
-        <View style={styles.breakdownRow}>
-          <Text variant="body" color={colors.text.secondary}>
-            Shop receives
-          </Text>
-          <Text variant="bodyMedium" color={colors.text.primary}>
-            {`₹${inrAmount} over UPI`}
-          </Text>
-        </View>
-
-        <View style={styles.breakdownRow}>
-          <Text variant="body" color={colors.text.secondary}>
-            You pay
-          </Text>
-          <Swap swapKey={`${token}:${totalTokenAmount}`} kind="text">
-            <Text variant="bodyMedium" color={colors.text.primary}>
-              {`${totalTokenAmount} ${symbol}`}
-            </Text>
-          </Swap>
-        </View>
-
-        <View style={styles.breakdownRow}>
-          <Text variant="body" color={colors.text.secondary}>
-            {token === 'USDC' ? 'Rate' : 'Effective rate'}
-          </Text>
-          <Text variant="bodyMedium" color={colors.text.primary}>
-            {formatRate(symbol, token === 'USDC' ? effectiveRate : token === 'SOL' ? solRate : splRate)}
-          </Text>
-        </View>
-
-        {token !== 'USDC' && (
-          <View style={styles.breakdownRow}>
-            <Text variant="body" color={colors.text.secondary}>
-              Swap
-            </Text>
-            <Text variant="bodyMedium" color={colors.text.primary}>
-              {token === 'SOL' ? 'SOL to USDC, via Jupiter price' : `Test ${symbol} to USDC`}
-            </Text>
+      <View style={styles.cards}>
+        {/* 2. Who gets it, once. */}
+        <Card padded={false} style={styles.card}>
+          <View style={styles.payeeRow}>
+            <Avatar size={layout.avatar} visual={resolvePartyVisual(draftParty.upiId, draftParty.name)} />
+            <View style={styles.grow}>
+              <Text variant="bodySemibold" color={colors.text.primary} numberOfLines={1}>
+                {draftParty.name}
+              </Text>
+              <Text variant="caption" color={colors.text.secondary} numberOfLines={1}>
+                {vpaSub}
+              </Text>
+            </View>
+            <Touchable
+              onPress={() => {
+                dispatch({ type: 'clearPayee' });
+                router.replace({ pathname: '/pay/to', params: { amount: draft.amountInr.toString(), token, clearUpi: 'true' } });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Change payee"
+              style={styles.iconButton}
+            >
+              <Icon name="close" size={20} color={colors.text.secondary} />
+            </Touchable>
           </View>
-        )}
+        </Card>
 
-        {testToken ? (
-          <Text variant="caption" color={colors.text.secondary}>
-            {`Price data by CoinGecko · ${testToken.label}`}
-          </Text>
-        ) : null}
+        {/* 3. What you pay with: token, balance, and Spend Guard's verdict on that token. */}
+        <Card padded={false} style={styles.card}>
+          <Touchable
+            onPress={() => setPayWithSheetOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Pay with ${symbol}${testToken ? ', devnet test token' : ''}, balance ${fromBalance} ${symbol}. Tap to change token.`}
+            style={styles.payWithRow}
+          >
+            {fromLogo ? <Image source={fromLogo} style={styles.tokenLogo} /> : <Avatar size={layout.avatar} initials={symbol.slice(0, 2)} />}
+            <View style={styles.grow}>
+              <Text variant="bodySemibold" color={colors.text.primary}>
+                {testToken ? `${symbol} (test)` : symbol}
+              </Text>
+              <Text variant="caption" color={colors.text.secondary}>
+                {`Balance ${fromBalance} ${symbol}`}
+              </Text>
+            </View>
+            <Icon name="chevronDown" size={20} color={colors.text.secondary} />
+          </Touchable>
+          <Divider />
+          <View style={styles.inset}>
+            <SpendGuardRow guard={guard} loading={guardLoading} inset />
+            {feeFree && token !== 'USDC' ? (
+              <Text variant="captionMedium" color={colors.status.success.fg} style={styles.perk}>
+                {hasSgt ? 'Seeker owner: no swap fee' : 'Seeker perk: 0% fee with SKR'}
+              </Text>
+            ) : null}
+          </View>
+        </Card>
 
-        <View style={styles.breakdownRow}>
-          <Text variant="body" color={colors.text.secondary}>
-            SolUPI fee (0.5%, min ₹1)
-          </Text>
-          <Text variant="bodyMedium" color={colors.text.primary}>
-            {formatINR(feeInr)}
-          </Text>
-        </View>
-
-        <View style={styles.breakdownRow}>
-          <Text variant="body" color={colors.text.secondary}>
-            Network fee
-          </Text>
-          <Text variant="bodyMedium" color={colors.text.primary}>
-            {token === 'USDC' ? '~0.000005 SOL' : '~0.00001 SOL'}
-          </Text>
-        </View>
-
+        {/* 4. The total in tokens, its rupee worth, the fee and the lock. Chain detail stays folded. */}
+        <Card padded={false} style={styles.card}>
+          <View style={styles.totalBlock}>
+            <Text variant="caption" color={colors.text.secondary}>
+              You pay
+            </Text>
+            <Swap swapKey={`${token}:${totalTokenAmount}`} kind="text">
+              <Text variant="amountCard" color={colors.text.primary}>
+                {loading && !quoted ? '—' : `${totalTokenAmount} ${symbol}`}
+              </Text>
+            </Swap>
+            {totalInr > 0 ? (
+              <Text variant="body" color={colors.text.secondary}>
+                {`≈ ${formatINR(totalInr)} incl. all fees`}
+              </Text>
+            ) : null}
+          </View>
+          <Divider />
+          <View style={styles.inset}>
+            <DetailRow label={feeFree && token !== 'USDC' ? 'SolUPI fee' : 'SolUPI fee (0.5%, min ₹1)'} value={formatINR(feeInr)} />
+            {quoted ? (
+              <View style={styles.lockRow} accessibilityLiveRegion="polite">
+                <Text variant="body" tone="secondary">
+                  {quoteExpired ? 'Price expired' : 'Price locked'}
+                </Text>
+                <Text variant="amountM" color={quoteExpired ? colors.status.warning.fg : colors.text.primary}>
+                  {quoteExpired ? 'Refresh' : mmss(secondsLeft)}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <Divider />
+          <Touchable
+            onPress={() => setDetailsOpen((o) => !o)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: detailsOpen }}
+            accessibilityLabel={detailsOpen ? 'Hide payment details' : 'Show payment details'}
+            style={styles.detailsToggle}
+          >
+            <Text variant="bodyMedium" color={colors.text.primary}>
+              Details
+            </Text>
+            <View style={detailsOpen ? styles.flipped : undefined}>
+              <Icon name="chevronDown" size={20} color={colors.text.secondary} />
+            </View>
+          </Touchable>
+          {detailsOpen ? (
+            <View style={styles.details}>
+              <DetailRow
+                label={token === 'USDC' ? 'Rate' : 'Effective rate'}
+                value={formatRate(symbol, token === 'USDC' ? effectiveRate : token === 'SOL' ? solRate : splRate)}
+              />
+              <DetailRow
+                label="Route"
+                value={token === 'USDC' ? 'USDC → UPI' : `${symbol} → USDC → UPI`}
+              />
+              <DetailRow label="Network fee" value={token === 'USDC' ? '~0.000005 SOL' : '~0.00001 SOL'} />
+              <Text variant="caption" color={colors.text.secondary}>
+                {testToken ? `Price data by CoinGecko · ${testToken.label}` : 'Price data by CoinGecko'}
+              </Text>
+            </View>
+          ) : null}
+        </Card>
       </View>
 
       {/* Pay With Sheet */}
@@ -598,9 +545,9 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
+    justifyContent: 'space-between',
     minHeight: layout.headerHeight,
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.xs,
   },
   backButton: {
     width: layout.touch,
@@ -608,116 +555,87 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: {
-    fontFamily: fonts.semibold,
+  hero: {
+    alignItems: 'center',
+    gap: space.xxs,
+    paddingHorizontal: layout.screenX,
+    paddingTop: space.xs,
+    paddingBottom: space.xxl,
   },
-  fromRow: {
+  cards: {
+    gap: space.md,
+    paddingHorizontal: layout.screenX,
+  },
+  card: {
+    overflow: 'hidden',
+  },
+  payeeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    marginTop: space.xs,
-  },
-  fromLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  tokenIcon: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    marginRight: space.xs,
-  },
-  tokenText: {
-    fontFamily: fonts.medium,
-  },
-  toRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
+    gap: space.sm,
+    minHeight: layout.rowMinHeight,
+    paddingLeft: space.md,
+    paddingRight: space.xxs,
     paddingVertical: space.sm,
   },
-  toLeft: {
+  payWithRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: space.sm,
+    minHeight: layout.rowMinHeight,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+  },
+  grow: {
     flex: 1,
     minWidth: 0,
+    gap: space.xxs,
   },
-  toText: {
-    flex: 1,
-  },
-  toClearButton: {
+  iconButton: {
     width: layout.touch,
     height: layout.touch,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  payeeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    gap: space.md,
+  tokenLogo: {
+    width: layout.avatar,
+    height: layout.avatar,
+    borderRadius: radius.pill,
   },
-  avatarWrap: {
-    position: 'relative',
-    width: 48,
-    height: 48,
+  inset: {
+    paddingHorizontal: space.md,
+    paddingVertical: space.xxs,
   },
-  avatarDisc: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    alignItems: 'center',
-    justifyContent: 'center',
+  perk: {
+    paddingBottom: space.sm,
   },
-  avatarInitials: {
-    fontFamily: fonts.medium,
-  },
-  avatarBadge: {
-    position: 'absolute',
-    bottom: -2,
-    right: -2,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  payeeMeta: {
-    flex: 1,
-    gap: 2,
-  },
-  breakdownCard: {
-    backgroundColor: colors.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    marginHorizontal: space.lg,
-    marginTop: space.sm,
+  totalBlock: {
+    gap: space.xxs,
     padding: space.md,
-    gap: space.md,
   },
-  breakdownRow: {
+  lockRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingVertical: space.xs,
+  },
+  detailsToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: layout.touch,
+    paddingHorizontal: space.md,
+  },
+  flipped: {
+    transform: [{ rotate: '180deg' }],
+  },
+  details: {
+    paddingHorizontal: space.md,
+    paddingBottom: space.md,
   },
   actionSection: {
     gap: space.sm,
     width: '100%',
-  },
-  footnote: {
-    paddingHorizontal: space.md,
-    lineHeight: 18,
   },
   sheetContent: {
     gap: space.xs,
@@ -732,9 +650,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.hairline,
     gap: space.md,
-  },
-  perk: {
-    paddingHorizontal: space.lg,
   },
   seekerBadge: {
     marginLeft: 'auto',

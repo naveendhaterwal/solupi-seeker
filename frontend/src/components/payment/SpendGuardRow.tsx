@@ -18,14 +18,15 @@ const LOOK: Record<GuardResult['level'], { tone: StatusTone; icon: IconName; wor
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
-type Props = { guard: GuardResult | null; loading?: boolean };
+/** inset: sits inside a card that already has its own padding, so no screen gutter of its own. */
+type Props = { guard: GuardResult | null; loading?: boolean; inset?: boolean };
 
 /** Spend Guard on Confirm: icon + word (never colour alone); tap for the reasons and the raw CoinGecko facts. */
-export function SpendGuardRow({ guard, loading }: Props) {
+export function SpendGuardRow({ guard, loading, inset }: Props) {
   const [open, setOpen] = useState(false);
   if (!guard) {
     return (
-      <View style={styles.row}>
+      <View style={[styles.row, inset && styles.inset]}>
         <Icon name="shield" size="sm" color={colors.text.secondary} />
         <Text variant="body" color={colors.text.secondary}>
           {loading ? 'Spend Guard: checking…' : 'Spend Guard unavailable'}
@@ -42,7 +43,7 @@ export function SpendGuardRow({ guard, loading }: Props) {
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={`Spend Guard: ${look.word}${first ? `. ${first}` : ''}. Tap for details.`}
-        style={styles.row}
+        style={[styles.row, inset && styles.inset]}
       >
         <Icon name={look.icon} size="sm" color={fg} />
         <Text variant="bodyMedium" color={fg} style={styles.word}>
@@ -89,6 +90,7 @@ const styles = StyleSheet.create({
     minHeight: layout.touch,
     paddingHorizontal: space.lg,
   },
+  inset: { paddingHorizontal: 0 },
   word: { flex: 1 },
   sheet: { gap: space.sm, paddingBottom: space.lg },
 });

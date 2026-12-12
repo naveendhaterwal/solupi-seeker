@@ -18,6 +18,9 @@ import { calculateFeeInr, formatINR, formatRate, formatTokenDisplay } from '@/li
 import { findTestToken } from '@/wallet/testTokens';
 
 /** Stop polling here: the UPI leg has its own screen, and these need the user. */
+/** Past this, a wallet failure is most likely an expired blockhash (they live ~60-90 s). */
+const TX_EXPIRY_HINT_MS = 55_000;
+
 const HANDOFF: PaymentStatus[] = ['WAITING_FOR_UPI', 'UPI_LINK_FAILED', 'MESSAGE_FAILED'];
 
 /**
@@ -96,6 +99,7 @@ export default function ProcessingScreen() {
     setPhase('signing');
     reportEvent(id, 'WALLET_APPROVED');
     let signature: string;
+    let walletOpenedAt = 0;
     try {
       let tx: Transaction;
       if (isDeskPayment) {
@@ -106,13 +110,20 @@ export default function ProcessingScreen() {
         tx = await buildUsdcTransfer(wallet.address, payment.transfer);
       }
       reportEvent(id, 'SOLANA_TRANSACTION_REQUESTED');
+      walletOpenedAt = Date.now();
       signature = await wallet.signAndSendTransaction(tx, connection);
       logger.action('Payment', 'Transaction signed and sent', { signature });
     } catch (err) {
       logger.error('Payment', 'Transaction signing failed', err);
-      reportEvent(id, 'WALLET_ERROR', (err as Error).message);
+      const message = (err as Error)?.message ?? '';
+      // A Solana transaction carries a blockhash that expires in ~60-90 s. If the wallet held it that long
+      // (or says so), the cause is the wait, not the payment: say that, because Try again builds a fresh one.
+      const expired = /blockhash|expired/i.test(message) || (walletOpenedAt > 0 && Date.now() - walletOpenedAt > TX_EXPIRY_HINT_MS);
+      reportEvent(id, 'WALLET_ERROR', expired ? `expired: ${message}` : message);
       setWalletError(
-        `Your ${paySymbol} transaction failed. No ${paySymbol} left your wallet.`
+        expired
+          ? `The approval took over a minute, so Solana expired it. No ${paySymbol} left your wallet. Try again and approve right away.`
+          : `Your ${paySymbol} transaction failed. No ${paySymbol} left your wallet.`
       );
       setPhase('approval');
       return;

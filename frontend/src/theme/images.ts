@@ -17,6 +17,8 @@ export const tokenLogos = {
   usdt: require('../../assets/images/tokens/usdt.png'),
   jup: require('../../assets/images/tokens/jup.png'),
   bonk: require('../../assets/images/tokens/bonk.png'),
+  /** Official SKR mark from the Solana Mobile press kit (S_Token_Circle_White). */
+  skr: require('../../assets/images/tokens/skr.png'),
 } satisfies Record<string, ImageSourcePropType>;
 
 export const brandImages = {

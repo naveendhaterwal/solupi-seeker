@@ -26,7 +26,7 @@ export type TokenInfo = {
   change24h?: number | null;
 };
 
-const TEST_LOGOS: Record<string, ImageSourcePropType | null> = { BONK: tokenLogos.bonk, JUP: tokenLogos.jup, SKR: null };
+const TEST_LOGOS: Record<string, ImageSourcePropType | null> = { BONK: tokenLogos.bonk, JUP: tokenLogos.jup, SKR: tokenLogos.skr };
 
 export const KNOWN_TOKENS: Record<string, { symbol: string; name: string; logo: ImageSourcePropType | null; decimals: number; testLabel?: string }> = {
   [SOL_MINT]: { symbol: 'SOL', name: 'Solana', logo: tokenLogos.sol, decimals: 9 },
