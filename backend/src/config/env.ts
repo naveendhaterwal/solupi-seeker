@@ -21,6 +21,15 @@ const schema = z.object({
 
   // RPC Fast (or any Solana JSON-RPC). The URL may embed an API key: server-only.
   SOLANA_RPC_URL: z.url().default('https://api.devnet.solana.com'),
+  /**
+   * Backup RPCs, comma-separated, tried in order when the primary times out, rate-limits (429) or
+   * returns 5xx. E.g. a Helius devnet URL. May embed keys: server-only, never logged.
+   */
+  SOLANA_RPC_FALLBACK_URLS: z
+    .string()
+    .default('')
+    .transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean))
+    .pipe(z.array(z.url())),
   /** Read-only mainnet RPC, used only to check for a Seeker Genesis Token (SGT exists on mainnet). */
   MAINNET_RPC_URL: z.url().default('https://api.mainnet-beta.solana.com'),
   SOLANA_NETWORK: z.enum(['devnet', 'mainnet-beta']).default('devnet'),

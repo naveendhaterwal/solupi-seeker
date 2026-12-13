@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { env } from '../config/env.js';
+import { rpcPost } from '../services/solana/rpcPool.js';
 
 /**
  * JSON-RPC pass-through to the backend's Solana RPC, so the app never hits the rate-limited public
@@ -33,7 +33,6 @@ export const RPC_METHODS = new Set([
 ]);
 
 const MAX_BATCH = 20;
-const UPSTREAM_TIMEOUT_MS = 10_000;
 
 type RpcCall = { jsonrpc?: string; id?: unknown; method?: unknown };
 
@@ -54,12 +53,8 @@ rpcRouter.post('/', async (req, res) => {
   }
 
   try {
-    const upstream = await fetch(env.SOLANA_RPC_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    });
+    // Primary RPC, then the backups (rpcPool): one provider down or rate-limited doesn't reach the app.
+    const upstream = await rpcPost(JSON.stringify(body));
     // Status and body as the RPC sent them, so web3.js sees exactly what it would have seen directly.
     res.status(upstream.status).type('application/json').send(await upstream.text());
   } catch {

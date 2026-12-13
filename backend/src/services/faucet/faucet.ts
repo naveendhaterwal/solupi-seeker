@@ -9,6 +9,7 @@ import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transa
 import { env } from '../../config/env.js';
 import { HttpError } from '../../utils/errors.js';
 import { TEST_TOKENS } from '../market/testTokens.js';
+import { solanaConnection } from '../solana/rpcPool.js';
 
 /**
  * Devnet airdrop for demos: sends test SOL and/or USDC from the permanent devnet
@@ -57,7 +58,7 @@ export async function getFaucetInfo(connectionOverride?: Connection, funderOverr
   if (!funderOverride && !isFaucetEnabled()) {
     return { enabled: false, max: { sol: 0, usdc: 0 }, available: { sol: 0, usdc: 0 }, cooldownSeconds: 0 };
   }
-  const conn = connectionOverride ?? new Connection(env.SOLANA_RPC_URL, 'confirmed');
+  const conn = connectionOverride ?? solanaConnection();
   const funder = (funderOverride ?? getFunder()).publicKey;
   const lamports = await conn.getBalance(funder);
   const accts = await conn.getParsedTokenAccountsByOwner(funder, { mint: usdcMint() });
@@ -137,7 +138,7 @@ export async function sendAirdrop(params: {
 
   // Claim the cooldown before sending, so two quick taps can't both pass the check.
   lastDropByWallet.set(dest.toBase58(), now);
-  const conn = connectionOverride ?? new Connection(env.SOLANA_RPC_URL, 'confirmed');
+  const conn = connectionOverride ?? solanaConnection();
   try {
     const signature = await sendAndConfirmTransaction(conn, tx, [funder]);
     return { signature, sol, usdc, tokens: tokens.map((t) => ({ symbol: t.symbol, amount: t.faucetAmount })) };

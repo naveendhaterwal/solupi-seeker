@@ -11,6 +11,7 @@ import {
 import { env } from '../../config/env.js';
 import { HttpError } from '../../utils/errors.js';
 import { getInrPrice } from '../market/coingecko.js';
+import { backupUsdPrice, rememberUsdPrice } from '../market/backupPrice.js';
 import { findTestToken } from '../market/testTokens.js';
 import {
   DEVNET_USDC_MINT,
@@ -18,6 +19,7 @@ import {
   getQuote,
   type JupiterQuoteResponse,
 } from './jupiter.js';
+import { solanaConnection } from '../solana/rpcPool.js';
 
 export const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
 export const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
@@ -108,7 +110,7 @@ export function normalizeMint(mint: string): string {
  */
 export async function buildSwapTx(params: BuildSwapTxParams): Promise<SwapQuoteResult> {
   const deskKp = params.deskKeypairOverride ?? getDeskKeypair();
-  const conn = params.connectionOverride ?? new Connection(env.SOLANA_RPC_URL, 'confirmed');
+  const conn = params.connectionOverride ?? solanaConnection();
   const quoteFn = params.getQuoteFn ?? getQuote;
 
   const inMint = normalizeMint(params.inMint);
@@ -397,7 +399,7 @@ export type PayWithSolResult = {
  */
 export async function buildPayWithSolTx(params: BuildPayWithSolTxParams): Promise<PayWithSolResult> {
   const deskKp = params.deskKeypairOverride ?? getDeskKeypair();
-  const conn = params.connectionOverride ?? new Connection(env.SOLANA_RPC_URL, 'confirmed');
+  const conn = params.connectionOverride ?? solanaConnection();
   const quoteFn = params.getQuoteFn ?? getQuote;
   const treasuryAddr = params.treasuryAddressOverride ?? env.SOLANA_TREASURY_ADDRESS;
 
@@ -560,7 +562,7 @@ export async function rebuildPayWithSolTx(params: {
   treasuryAddressOverride?: string;
 }): Promise<string> {
   const deskKp = params.deskKeypairOverride ?? getDeskKeypair();
-  const conn = params.connectionOverride ?? new Connection(env.SOLANA_RPC_URL, 'confirmed');
+  const conn = params.connectionOverride ?? solanaConnection();
   const treasuryAddr = params.treasuryAddressOverride ?? env.SOLANA_TREASURY_ADDRESS;
   if (!treasuryAddr) throw new HttpError(503, 'NOT_CONFIGURED', 'SOLANA_TREASURY_ADDRESS is not configured');
   const userPubkey = new PublicKey(params.payerWallet);
@@ -583,12 +585,20 @@ export async function rebuildPayWithSolTx(params: {
 /** Price source for the desk: USD per whole token of a (devnet) mint. Injected in tests. */
 export type UsdPriceFn = (mint: string) => Promise<number>;
 
+/** CoinGecko first; if it fails, the last good price (≤10 min) or DexScreener (see backupPrice.ts). */
 const coingeckoUsd: UsdPriceFn = async (mint) => {
-  const p = await getInrPrice(mint);
-  if (!p.usdPerToken || p.usdPerToken <= 0) {
-    throw new HttpError(502, 'MARKET_UNAVAILABLE', 'No USD price for this token');
+  try {
+    const p = await getInrPrice(mint);
+    if (p.usdPerToken && p.usdPerToken > 0) {
+      rememberUsdPrice(mint, p.usdPerToken);
+      return p.usdPerToken;
+    }
+  } catch {
+    // fall through to the backup
   }
-  return p.usdPerToken;
+  const backup = await backupUsdPrice(mint);
+  if (!backup) throw new HttpError(502, 'MARKET_UNAVAILABLE', 'No USD price for this token');
+  return backup.usd;
 };
 
 /**
@@ -637,7 +647,7 @@ export async function buildPayWithTokenTx(
   const token = findTestToken(params.mint);
   if (!token) throw new HttpError(400, 'UNSUPPORTED_TOKEN', 'This token cannot be used to pay');
   const deskKp = params.deskKeypairOverride ?? getDeskKeypair();
-  const conn = params.connectionOverride ?? new Connection(env.SOLANA_RPC_URL, 'confirmed');
+  const conn = params.connectionOverride ?? solanaConnection();
   const usdcAmountBase = params.usdcAmountBase;
   if (usdcAmountBase <= 0n) throw new HttpError(400, 'INVALID_AMOUNT', 'Amount must be greater than zero');
   if (usdcAmountBase + (usdcAmountBase * 5n) / 1000n > 5_000_000n) {
@@ -683,7 +693,7 @@ export async function rebuildPayWithTokenTx(params: {
   const token = findTestToken(params.mint);
   if (!token) throw new HttpError(400, 'UNSUPPORTED_TOKEN', 'This token cannot be used to pay');
   const deskKp = params.deskKeypairOverride ?? getDeskKeypair();
-  const conn = params.connectionOverride ?? new Connection(env.SOLANA_RPC_URL, 'confirmed');
+  const conn = params.connectionOverride ?? solanaConnection();
   const treasuryAddr = params.treasuryAddressOverride ?? env.SOLANA_TREASURY_ADDRESS;
   if (!treasuryAddr) throw new HttpError(503, 'NOT_CONFIGURED', 'SOLANA_TREASURY_ADDRESS is not configured');
 

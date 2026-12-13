@@ -1,4 +1,5 @@
 import { env } from '../../config/env.js';
+import { rpcName, rpcPost } from './rpcPool.js';
 
 /** The subset of a `jsonParsed` getTransaction result SolUPI reads. */
 export type ParsedTransaction = {
@@ -36,18 +37,11 @@ export interface SolanaRpcProvider {
 
 class JsonRpcProvider implements SolanaRpcProvider {
   private id = 0;
-  constructor(
-    readonly name: string,
-    private readonly url: string,
-  ) {}
+  constructor(readonly name: string) {}
 
+  /** Goes through the failover pool (primary, then each backup RPC). */
   private async call<T>(method: string, params: unknown[]): Promise<T> {
-    const res = await fetch(this.url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: ++this.id, method, params }),
-      signal: AbortSignal.timeout(10_000),
-    });
+    const res = await rpcPost(JSON.stringify({ jsonrpc: '2.0', id: ++this.id, method, params }));
     if (!res.ok) throw new Error(`RPC ${method} HTTP ${res.status}`);
     const body = (await res.json()) as { result?: T; error?: { code: number; message: string } };
     if (body.error) throw new Error(`RPC ${method} ${body.error.code}: ${body.error.message}`);
@@ -66,10 +60,4 @@ class JsonRpcProvider implements SolanaRpcProvider {
   }
 }
 
-/** Provider name only (the URL can carry an API key, so it is never logged). */
-function nameFor(url: string) {
-  const host = new URL(url).hostname;
-  return host.includes('rpcfast') ? 'RPC Fast' : host;
-}
-
-export const rpc: SolanaRpcProvider = new JsonRpcProvider(nameFor(env.SOLANA_RPC_URL), env.SOLANA_RPC_URL);
+export const rpc: SolanaRpcProvider = new JsonRpcProvider(rpcName(env.SOLANA_RPC_URL));
