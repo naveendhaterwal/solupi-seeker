@@ -3,15 +3,16 @@ import { StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { Buffer } from 'buffer';
 import { Transaction } from '@solana/web3.js';
-import { Button, CancelPaymentSheet, ExplorerLink, PayingDots, ProcessingHalo, ProgressTimeline, Screen, Text, WalletApprovalSheet, useToast } from '@/components';
+import { Avatar, Button, CancelPaymentSheet, ExplorerLink, Screen, StepStack, Text, WalletApprovalSheet, useToast, type StackStep } from '@/components';
 import { ApiError, cancelPayment, getSolPaymentTx, reportEvent, retryPayment, submitSolanaTransaction, type PaymentStatus } from '@/api/payments';
 import { NETWORK } from '@/data/mock';
 import { explorerTxUrl } from '@/lib/explorer';
-import { headlineFor, isFailure, progressOf, timelineFor, type WalletPhase } from '@/lib/paymentTimeline';
+import { headlineFor, isFailure, type WalletPhase } from '@/lib/paymentTimeline';
+import { resolvePartyVisual } from '@/lib/brands';
 import { useBlockBack } from '@/lib/useBlockBack';
 import { usePaymentStatus } from '@/lib/usePaymentStatus';
 import { useAppState } from '@/state/AppState';
-import { colors, space } from '@/theme';
+import { colors, layout, space } from '@/theme';
 import { buildUsdcTransfer, connection, MIN_SOL_FOR_FEES } from '@/wallet';
 import { logger } from '@/lib/remoteLogger';
 import { calculateFeeInr, formatINR, formatRate, formatTokenDisplay } from '@/lib/format';
@@ -41,6 +42,8 @@ export default function ProcessingScreen() {
   /** Cancel is destructive, so it goes through a confirmation first. */
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  /** Steps list open: only then does the screen scroll (a ScrollView would swallow the stack's pull-down). */
+  const [stepsOpen, setStepsOpen] = useState(false);
   const { payment, refresh } = usePaymentStatus(initial?.paymentId, {
     enabled: phase === 'submitted',
     initial,
@@ -198,12 +201,48 @@ export default function ProcessingScreen() {
           ? 'You need a little SOL for the network fee.'
           : null;
 
-  const steps = timelineFor(payment, phase, paySymbol);
   const failed = isFailure(payment.status);
   const showApproval = phase !== 'submitted' && payment.status === 'CREATED' && !pendingSig && !confirmCancel && !cancelling;
+  const steps = stepsFor();
+
+  /**
+   * Only the steps reached so far, newest in front (StepStack folds the rest behind it).
+   * Same backend statuses as before; nothing advances on a timer.
+   */
+  function stepsFor(): StackStep[] {
+    const s = payment!.status;
+    const sending = splToken ? `${splAmount} ${splToken.symbol} (test)` : isSolPayment ? `${payment!.solAmount ?? payment!.transfer?.solAmount ?? ''} SOL` : `${payment!.usdcAmount} USDC`;
+    const why = walletError ?? headlineFor(payment!, phase);
+    const out: StackStep[] = [];
+    if (s === 'EXPIRED' || s === 'CANCELLED') {
+      return [{ key: 'wallet', icon: 'wallet', title: s === 'EXPIRED' ? 'Quote expired' : 'Payment cancelled', detail: why, state: 'failed' }];
+    }
+    const signed = s !== 'CREATED' || Boolean(pendingSig);
+    out.push(
+      signed
+        ? { key: 'wallet', icon: 'wallet', title: 'Approved in your wallet', detail: `Sending ${sending}`, state: 'done' }
+        : { key: 'wallet', icon: 'wallet', title: phase === 'signing' ? 'Waiting for your wallet' : 'Approve in your wallet', detail: walletError ?? `Sending ${sending}`, state: walletError ? 'failed' : 'active' }
+    );
+    if (!signed) return out;
+    const sig = payment!.solanaSignature ?? pendingSig;
+    const link = sig ? <ExplorerLink variant="inline" url={explorerTxUrl(sig)} /> : undefined;
+    if (s === 'SOLANA_PENDING' || s === 'CREATED') {
+      out.push({ key: 'solana', icon: 'swap', title: 'Confirming on Solana', detail: pendingSig ? why : 'Usually a few seconds', state: pendingSig ? 'failed' : 'active', extra: link });
+      return out;
+    }
+    if (s === 'SOLANA_FAILED') {
+      out.push({ key: 'solana', icon: 'swap', title: 'Solana didn’t confirm it', detail: why, state: 'failed', extra: link });
+      return out;
+    }
+    out.push({ key: 'solana', icon: 'swap', title: 'Confirmed on Solana', detail: isDeskPayment ? `Swapped to ${payment!.usdcAmount.toFixed(2)} USDC` : undefined, state: 'done', extra: link });
+    const requestFailed = s === 'UPI_LINK_FAILED' || s === 'MESSAGE_FAILED';
+    out.push({ key: 'upi', icon: 'store', title: requestFailed ? 'Couldn’t start the UPI payment' : 'Starting the UPI payment', detail: requestFailed ? why : 'Handing over to the shop', state: requestFailed ? 'failed' : 'active' });
+    return out;
+  }
 
   return (
     <Screen
+      scroll={stepsOpen}
       contentStyle={styles.content}
       footer={
         pendingSig ? (
@@ -216,38 +255,25 @@ export default function ProcessingScreen() {
       }
     >
       <View style={styles.hero}>
-        {failed ? (
-          <ProcessingHalo progress={progressOf(steps)} size={208} spinning={false} />
-        ) : (
-          <PayingDots size={160} />
-        )}
-        <Text variant="serifTitle" align="center" accessibilityRole="header">
-          {failed ? 'Payment not completed' : `Paying ${formatINR(payment.inrAmount)}`}
+        <Avatar size={layout.avatarLg} initials={draftParty.initials} visual={resolvePartyVisual(draftParty.upiId, draftParty.name)} />
+        <Text variant="captionMedium" tone="secondary" align="center" style={styles.kicker}>{failed ? 'Not paid' : 'Paying'}</Text>
+        <Text variant="amountXL" align="center" accessibilityRole="header" accessibilityLabel={`${failed ? 'Not paid' : 'Paying'} ${formatINR(payment.inrAmount)} to ${draftParty.name}`}>
+          {formatINR(payment.inrAmount)}
         </Text>
-        <Text variant={failed ? 'body' : 'bodySemibold'} align="center">
-          {failed ? (walletError ?? headlineFor(payment, phase)) : `To ${payment.merchantName}`}
+        <Text variant="bodyMedium" align="center" numberOfLines={1}>
+          {draftParty.name}
+          <Text variant="body" tone="secondary">{` · ${draftParty.upiId}`}</Text>
         </Text>
-        {!failed && (
-          <Text tone="secondary" align="center" accessibilityLiveRegion="polite">
-            {splToken
-              ? `Sending ${splAmount} test ${splToken.symbol} on Solana`
-              : isSolPayment
-              ? `Sending ${payment.solAmount ?? payment.transfer?.solAmount ?? ''} SOL on Solana`
-              : `Sending ${payment.usdcAmount} USDC on Solana`}
-          </Text>
-        )}
-        {payment.status === 'SOLANA_FAILED' && payment.failureReason && __DEV__ && (
-          <Text variant="caption" color={colors.status.error.fg} align="center">{payment.failureReason}</Text>
-        )}
       </View>
 
-      <View style={styles.timeline}>
-        <ProgressTimeline steps={steps} compact />
+      <View style={styles.steps} accessibilityLiveRegion="polite">
+        <StepStack steps={steps} expanded={stepsOpen} onExpandedChange={setStepsOpen} />
+        {payment.status === 'SOLANA_FAILED' && payment.failureReason && __DEV__ ? (
+          <Text variant="caption" color={colors.status.error.fg} align="center">{payment.failureReason}</Text>
+        ) : null}
       </View>
 
       <View style={styles.flex} />
-
-      {payment.solanaSignature && <ExplorerLink url={explorerTxUrl(payment.solanaSignature)} />}
 
       <WalletApprovalSheet
         visible={showApproval}
@@ -282,7 +308,8 @@ export default function ProcessingScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingTop: space.xl, paddingBottom: space.md },
-  hero: { alignItems: 'center', gap: space.xs },
-  timeline: { marginTop: space.xl, paddingHorizontal: space.xs },
-  flex: { flex: 1 },
+  hero: { alignItems: 'center', gap: space.xxs },
+  kicker: { marginTop: space.md },
+  steps: { marginTop: space.xxl, gap: space.md },
+  flex: { flex: 1, minHeight: space.xl },
 });

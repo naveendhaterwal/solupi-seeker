@@ -27,6 +27,12 @@ export const duration = {
   spin: 3200,
   /** One cycle of an ambient loading loop (dots, skeleton). */
   loop: 4000,
+  /** One quiet pulse of the live payment step's ring. */
+  pulse: 1400,
+  /** How long each finished step stays in front before the next one rises over it. */
+  stepHold: 1400,
+  /** Beat on "Payment complete" before the receipt opens, so the last step is seen. */
+  handoff: 1200,
 } as const;
 
 export const ease = {
@@ -74,7 +80,14 @@ export const scale = {
   press: 0.97,
   /** Smallest an entering element starts at (never scale 0). */
   enter: 0.9,
+  /** A finished step folding back behind the next one. */
+  fold: 0.94,
+  /** The live step's ring at the end of one pulse. */
+  pulse: 1.35,
 } as const;
+
+/** Opacity of a step card folded back behind the front one (its content is hidden; only its edge shows). */
+export const foldOpacity = 0.6;
 
 /** Physical springs for direct manipulation (Framer-Motion feel). */
 export const spring = {
@@ -161,6 +174,21 @@ export const keyframes = {
   lift: reanimatedCss.keyframes({
     from: { opacity: 0, transform: [{ translateY: distance.lift }] },
     to: { opacity: 1, transform: [{ translateY: 0 }] },
+  }),
+  /** A finished step folds back: moves up, shrinks, dims; the next step then rises over it. */
+  foldBack: reanimatedCss.keyframes({
+    from: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] },
+    to: { opacity: foldOpacity, transform: [{ translateY: -distance.medium }, { scale: scale.fold }] },
+  }),
+  /** The folded card's content leaves first, so it never shows through the card rising over it. */
+  fadeOut: reanimatedCss.keyframes({
+    from: { opacity: 1 },
+    to: { opacity: 0 },
+  }),
+  /** Live step ring: one soft expanding pulse, looped. */
+  pulse: reanimatedCss.keyframes({
+    from: { opacity: foldOpacity, transform: [{ scale: 1 }] },
+    to: { opacity: 0, transform: [{ scale: scale.pulse }] },
   }),
   /** success-check: fade + rotate upright + Y-bob. */
   success: reanimatedCss.keyframes({

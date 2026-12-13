@@ -43,6 +43,7 @@ export { PaymentSummary, type SummaryLine } from './money/PaymentSummary';
 
 export { MerchantHeader, MerchantCard, CategoryStrip, type MerchantInfo } from './payment/MerchantCard';
 export { ProgressTimeline, type TimelineStep, type StepState } from './payment/ProgressTimeline';
+export { StepStack, type StackStep } from './payment/StepStack';
 export { ReceiptCard } from './payment/ReceiptCard';
 export { QRCodeCard } from './payment/QRCodeCard';
 export { PayFromRow } from './payment/PayFromRow';

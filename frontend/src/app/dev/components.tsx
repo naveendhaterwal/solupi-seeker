@@ -26,6 +26,8 @@ import {
   PayFromRow,
   PaymentSummary,
   ProgressTimeline,
+  StepStack,
+  type StackStep,
   QRCodeCard,
   QuoteCard,
   ReceiptCard,
@@ -55,6 +57,24 @@ const shopA: MerchantInfo = { name: 'Example Store', upiId: 'shop@okaxis', categ
 const shopB: MerchantInfo = { name: 'Neighborhood Grocery', upiId: 'grocery@oksbi', category: 'Groceries', initials: 'NG', verified: false };
 
 /** Internal gallery: every reusable component, in its states. */
+/** Gallery only: steps the stack through crypto sent → paying the shop → complete. */
+function StepStackDemo() {
+  const [n, setN] = useState(1);
+  const all: StackStep[] = [
+    { key: 'crypto', icon: 'swap', title: 'Paid 2.7778 JUP', detail: 'Swapped to 0.56 USDC on Solana', state: 'done' },
+    n >= 3
+      ? { key: 'upi', icon: 'store', title: 'Rupees sent over UPI', detail: 'Bank reference on your receipt', state: 'done' }
+      : { key: 'upi', icon: 'store', title: 'Paying the shop over UPI', detail: 'Usually within 5 minutes', state: 'active' },
+    { key: 'done', icon: 'verified', title: 'Payment complete', detail: 'Opening your receipt', state: 'done' },
+  ];
+  return (
+    <View style={{ gap: space.md }}>
+      <StepStack steps={all.slice(0, n)} />
+      <Button label={n < 3 ? 'Next step' : 'Reset'} kind="secondary" onPress={() => setN(n < 3 ? n + 1 : 1)} />
+    </View>
+  );
+}
+
 export default function ComponentsScreen() {
   const [amount, setAmount] = useState('100');
   const [tab, setTab] = useState<'all' | 'paid' | 'received' | 'pending'>('all');
@@ -161,6 +181,7 @@ export default function ComponentsScreen() {
             ]}
           />
         </View>
+        <StepStackDemo />
         <ReceiptCard
           merchant={shopB}
           inr={100}

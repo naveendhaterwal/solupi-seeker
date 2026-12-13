@@ -137,6 +137,12 @@ export const colors = {
     neutral: { fg: '#929292', bg: '#222222', accent: '#929292' },
   },
 
+  /** Payment step stack: the one live step gets an orange-tinted icon tile; done steps stay neutral. */
+  step: {
+    liveBg: 'rgba(244,119,59,0.14)',
+    live: '#F4773B',
+  },
+
   nav: {
     bg: '#0B0B0B',
     active: '#FFFFFF',
