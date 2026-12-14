@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCommitEffect } from './useCommitEffect';
 import { getPaymentStatus, TERMINAL, type Payment, type PaymentStatus } from '@/api/payments';
 
 /** Backoff between polls: quick while things move, then easing off. Capped at 2 s so a status change shows within 2 s (it was 6 s). */
@@ -19,7 +20,7 @@ export function usePaymentStatus(id: string | null | undefined, opts: { enabled?
   });
   const [nonce, setNonce] = useState(0);
 
-  useEffect(() => {
+  useCommitEffect(() => {
     if (!id || !enabled) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;

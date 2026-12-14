@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useCommitEffect } from '@/lib/useCommitEffect';
 import { Image, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -108,7 +109,7 @@ export default function ConfirmScreen() {
   const guardMint = token === 'USDC' ? DEVNET_USDC_MINT : token === 'SOL' ? SOL_MINT : token;
   const paymentUsd = Math.round(usdcCharged * 100) / 100;
   const guardKey = `${guardMint}:${paymentUsd}`;
-  useEffect(() => {
+  useCommitEffect(() => {
     let live = true;
     getGuard(guardMint, paymentUsd)
       .then((g) => live && setGuardAnswer({ key: guardKey, result: g }))
@@ -131,7 +132,7 @@ export default function ConfirmScreen() {
   // The answer belongs to the screen, not to one effect run: an effect re-run while the request is in flight
   // used to throw the answer away, and creatingRef then blocked a new request, so the button waited forever.
   const aliveRef = useRef(true);
-  useEffect(() => {
+  useCommitEffect(() => {
     aliveRef.current = true;
     return () => {
       aliveRef.current = false;
@@ -144,7 +145,7 @@ export default function ConfirmScreen() {
   // Bumped when an answer arrives for a token the user has since left, so the current token gets its own request.
   const [staleAnswers, setStaleAnswers] = useState(0);
   const hasQuote = Boolean(draft?.payment && matchesToken(draft.payment, token));
-  useEffect(() => {
+  useCommitEffect(() => {
     if (!draft || !draftParty || !draft.amountInr || hasQuote) return;
     if (creatingRef.current) return;
     creatingRef.current = true;

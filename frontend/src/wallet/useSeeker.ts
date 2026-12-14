@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useCommitEffect } from '@/lib/useCommitEffect';
 import { getSeekerProfile, type SeekerProfile } from '@/api/market';
 
 /**
@@ -24,7 +25,7 @@ function load(address: string): Promise<SeekerProfile> {
 
 export function useSeeker(address: string | null | undefined): SeekerProfile {
   const [profile, setProfile] = useState<{ address: string; value: SeekerProfile } | null>(null);
-  useEffect(() => {
+  useCommitEffect(() => {
     if (!address) return;
     let live = true;
     load(address)
