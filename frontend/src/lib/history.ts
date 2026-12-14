@@ -1,7 +1,8 @@
+import type { SwapRecord } from '@/api/swap';
 import type { Payment } from '@/api/payments';
 import type { PaymentStatus as RowStatus } from '@/components/feedback/StatusBadge';
 import { parties, type Party, type Transaction } from '@/data/mock';
-import { formatFallbackName, formatSolLamports, formatTokenDisplay, getInitials } from './format';
+import { formatFallbackName, formatSolLamports, formatTokenAmount, formatTokenDisplay, getInitials } from './format';
 import { findTestToken } from '@/wallet/testTokens';
 import { cleanPayeeName } from '@/services/upi/merchantName';
 import { isFailure } from './paymentTimeline';
@@ -24,6 +25,25 @@ export function paidWith(p: Pick<Payment, 'payToken' | 'usdcAmount' | 'solAmount
 }
 
 /** One backend payment as an Activity transaction. The backend's numbers always win. */
+/** A desk swap as an Activity row. ₹ is its USDC side at today's USDC price, or 0 when unknown. */
+export function swapToTransaction(s: SwapRecord, inrPerUsdc: number | null): Transaction {
+  const toUsdc = s.direction === 'SOL_TO_USDC';
+  return {
+    id: `swap:${s.signature}`,
+    kind: 'swap',
+    partyId: 'swap',
+    merchantName: toUsdc ? 'Swapped SOL to USDC' : 'Swapped USDC to SOL',
+    amountInr: inrPerUsdc ? Math.round(s.usdcAmount * inrPerUsdc * 100) / 100 : 0,
+    usdc: s.usdcAmount,
+    direction: 'debit',
+    status: 'completed',
+    at: new Date(s.at ?? Date.now()).toISOString(),
+    upiRef: '',
+    signature: s.signature,
+    paidWith: toUsdc ? `${formatTokenAmount(s.solAmount, 6)} SOL` : `${formatTokenAmount(s.usdcAmount, 6)} USDC`,
+  };
+}
+
 export function paymentToTransaction(p: Payment): Transaction {
   return {
     id: p.paymentId,
@@ -48,7 +68,11 @@ export function paymentToTransaction(p: Payment): Transaction {
 }
 
 /** Who a transaction was with: the known party, or one built from the backend's merchant name and UPI ID. */
-export function partyFor(tx: Pick<Transaction, 'partyId' | 'merchantName'>): Party {
+export function partyFor(tx: Pick<Transaction, 'partyId' | 'merchantName' | 'kind'>): Party {
+  if (tx.kind === 'swap') {
+    const name = tx.merchantName ?? 'Swap';
+    return { id: tx.partyId, name, upiId: '', category: 'Swap', initials: 'SW', kind: 'merchant' };
+  }
   const known = parties[tx.partyId];
   if (known) return known;
   const rawName = (tx.merchantName || tx.partyId || '').trim();

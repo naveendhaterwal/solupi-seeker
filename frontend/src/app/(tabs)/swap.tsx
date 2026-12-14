@@ -21,7 +21,8 @@ import {
 import { getSwapQuote, getTokenPrices, type PricesResponse, type SwapQuoteResponse } from '@/api/swap';
 import { formatTokenAmount, floorTokenAmount, formatINR } from '@/lib/format';
 import { colors, fonts, inputReset, layout, radius, space, tokenLogos } from '@/theme';
-import { connection, useTokens, useWallet } from '@/wallet';
+import { connection, refreshTokensSoon, useTokens, useWallet } from '@/wallet';
+import { useAppState } from '@/state/AppState';
 import { DEVNET_USDC_MINT, SOL_MINT } from '@/wallet/tokens';
 
 type TokenPair = 'SOL' | 'USDC';
@@ -53,6 +54,7 @@ const PRICE_REFRESH_MS = 30_000;
 export default function SwapScreen() {
   const wallet = useWallet();
   const { tokens, refresh: refreshTokens } = useTokens();
+  const { refreshHistory } = useAppState();
   const toast = useToast();
 
   const [inToken, setInToken] = useState<TokenPair>('SOL');
@@ -265,7 +267,10 @@ export default function SwapScreen() {
       setTxSignature(signature);
       setReviewOpen(false);
       setSwapDone(true);
-      await refreshTokens();
+      // Every screen shares the token store; re-read now and again while RPC nodes catch up.
+      refreshTokensSoon(wallet.address);
+      setTimeout(() => void refreshHistory(), 4_000);
+      setTimeout(() => void refreshHistory(), 12_000);
     } catch (err: any) {
       toast.show(err?.message ?? 'Swap transaction failed', 'alert');
     } finally {
@@ -351,6 +356,13 @@ export default function SwapScreen() {
     <Screen
       edges={['top']}
       header={<AppHeader title="Swap" variant="large" leading={false} />}
+      onRefresh={() =>
+        Promise.all([
+          refreshTokens(),
+          getTokenPrices([SOL_MINT, DEVNET_USDC_MINT]).then(setPrices),
+          fetchQuote(),
+        ])
+      }
       footer={
         <View style={styles.footerWrap}>
           {overCap && isAmountValid ? (

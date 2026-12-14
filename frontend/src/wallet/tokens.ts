@@ -46,6 +46,32 @@ export const KNOWN_TOKENS: Record<string, { symbol: string; name: string; logo: 
  * - SPL token accounts from Solana connection
  * - Enriches with prices from /api/prices
  */
+/**
+ * Last good price per mint. One failed or slow price call (cold start, rate limit) used to
+ * turn every value into "—" and the total into ₹0 until the next refresh; now the screen
+ * keeps the last known price, and retries once before giving up.
+ */
+const lastGoodPrices: Record<string, TokenPriceInfo> = {};
+
+async function pricesWithFallback(mints: string[]): Promise<Record<string, TokenPriceInfo | null>> {
+  let fresh: Record<string, TokenPriceInfo | null> = {};
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      fresh = await getTokenPrices(mints);
+      break;
+    } catch {
+      // try once more, then fall back to the cache below
+    }
+  }
+  const out: Record<string, TokenPriceInfo | null> = {};
+  for (const mint of mints) {
+    const p = fresh[mint];
+    if (p && typeof p.inrPrice === 'number') lastGoodPrices[mint] = p;
+    out[mint] = p ?? lastGoodPrices[mint] ?? null;
+  }
+  return out;
+}
+
 export async function loadWalletTokens(ownerAddress: string): Promise<{
   tokens: TokenInfo[];
   totalInr: number;
@@ -91,13 +117,7 @@ export async function loadWalletTokens(ownerAddress: string): Promise<{
   }
 
   const mintsToFetch = Array.from(tokenMap.keys());
-  let priceData: Record<string, TokenPriceInfo | null> = {};
-  try {
-    priceData = await getTokenPrices(mintsToFetch);
-  } catch {
-    // If prices endpoint fails, show tokens with amount and "—"
-    priceData = {};
-  }
+  const priceData = await pricesWithFallback(mintsToFetch);
 
   const tokens: TokenInfo[] = [];
   let totalInr = 0;

@@ -14,6 +14,7 @@ import {
   TransactionRow,
 } from '@/components';
 import { partyFor } from '@/lib/history';
+import { explorerTxUrl, openExplorer } from '@/lib/explorer';
 import { formatTime, groupLabel } from '@/lib/dates';
 import { useAppState } from '@/state/AppState';
 import { colors, fonts, layout, radius, space } from '@/theme';
@@ -36,7 +37,7 @@ const DEFAULT_FILTERS: Filters = { range: 'all', sort: 'newest' };
 const DAY = 86_400_000;
 
 export default function ActivityScreen() {
-  const { transactions } = useAppState();
+  const { transactions, refreshHistory } = useAppState();
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [now] = useState(Date.now);
@@ -64,7 +65,7 @@ export default function ActivityScreen() {
   const resultCount = filteredTransactions.length;
 
   return (
-    <Screen edges={['top']} scroll contentStyle={styles.screenContent} padded={false}>
+    <Screen edges={['top']} scroll contentStyle={styles.screenContent} padded={false} onRefresh={refreshHistory}>
       {/* Header matching screens 16 and 47 */}
       <View style={styles.header}>
         <Text variant="title" color={colors.text.primary} style={styles.headerTitle}>
@@ -162,7 +163,12 @@ export default function ActivityScreen() {
                 direction={t.direction}
                 status={t.status}
                 partyUpi={p.upiId}
-                onPress={() => router.push({ pathname: '/activity/[id]', params: { id: t.id } })}
+                icon={t.kind === 'swap' ? 'swap' : undefined}
+                onPress={() =>
+                  t.kind === 'swap'
+                    ? openExplorer(explorerTxUrl(t.signature)) // a swap has no UPI receipt; its record is the transaction
+                    : router.push({ pathname: '/activity/[id]', params: { id: t.id } })
+                }
               />
               </Fragment>
             );

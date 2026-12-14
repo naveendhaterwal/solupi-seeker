@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
 import { listPayments, type Payment } from '@/api/payments';
 import { SCANNED_MERCHANT, parties, type Party, type PartyId, type Transaction } from '@/data/mock';
-import { paymentToTransaction, paidWith } from '@/lib/history';
+import { getSwapHistory, getTokenPrices } from '@/api/swap';
+import { paymentToTransaction, paidWith, swapToTransaction } from '@/lib/history';
+import { DEVNET_USDC_MINT } from '@/wallet/tokens';
 import { inrToUsdc } from '@/lib/format';
 import { useWallet, type WalletService } from '@/wallet';
 import { useBalancesSource, type BalanceState } from '@/wallet/useBalances';
@@ -118,8 +120,8 @@ type Ctx = State & {
   /** Records a backend-COMPLETED payment in local history; returns its id. */
   completeDraft: (payment: Payment) => string | null;
   findTx: (id: string) => Transaction | undefined;
-  /** Re-reads the wallet's payment history from the backend. */
-  refreshHistory: () => void;
+  /** Re-reads the wallet's payments (backend) and swaps (Solana). */
+  refreshHistory: () => Promise<void>;
 };
 
 const AppStateContext = createContext<Ctx | null>(null);
@@ -129,11 +131,20 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const wallet = useWallet();
   const balance = useBalancesSource();
 
-  const refreshHistory = useCallback(() => {
+  const refreshHistory = useCallback(async () => {
     if (!wallet.address) return;
-    listPayments(wallet.address)
-      .then((ps) => dispatch({ type: 'setHistory', txs: ps.map(paymentToTransaction) }))
-      .catch(() => {}); // History is best-effort; screens keep what they have.
+    // Payments are the backbone; swaps and the ₹ price are extras that must not hide them.
+    const [payments, swaps, prices] = await Promise.all([
+      listPayments(wallet.address).catch(() => null),
+      getSwapHistory(wallet.address).catch(() => [] as const),
+      getTokenPrices([DEVNET_USDC_MINT]).catch(() => null),
+    ]);
+    if (!payments) return; // History is best-effort; screens keep what they have.
+    const inrPerUsdc = prices?.[DEVNET_USDC_MINT]?.inrPrice ?? null;
+    dispatch({
+      type: 'setHistory',
+      txs: [...payments.map(paymentToTransaction), ...swaps.map((s) => swapToTransaction(s, inrPerUsdc))],
+    });
   }, [wallet.address]);
 
   useEffect(() => {

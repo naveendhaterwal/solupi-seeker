@@ -40,6 +40,8 @@ export function registerParty(p: Party): Party {
 
 export type Transaction = {
   id: string;
+  /** A UPI payment (default) or a devnet SOL ⇄ USDC swap read from Solana. */
+  kind?: 'payment' | 'swap';
   partyId: PartyId;
   amountInr: number;
   feeInr?: number;

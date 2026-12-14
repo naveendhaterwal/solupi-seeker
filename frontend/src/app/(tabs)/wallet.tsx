@@ -34,7 +34,7 @@ import { SOL_MINT } from '@/wallet/tokens';
  */
 
 export default function WalletScreen() {
-  const { wallet, prefs, dispatch } = useAppState();
+  const { wallet, prefs, dispatch, refreshHistory } = useAppState();
   const { initials } = useIdentity();
   const address = wallet.address ?? '';
   const toast = useToast();
@@ -123,6 +123,7 @@ export default function WalletScreen() {
     <Screen
       edges={['top']}
       header={<AppHeader title="Wallet" variant="large" leading={false} trailing={headerRight} />}
+      onRefresh={() => Promise.all([refresh(), refreshHistory()])}
     >
       <View style={styles.body}>
         {/* Total balance hero (taps to open Balance panel sheet, screen 24) */}

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { isDeskEnabled, buildSwapTx } from '../services/swap/desk.js';
 import { HttpError } from '../utils/errors.js';
+import { swapHistory } from '../services/swap/history.js';
 
 const BASE58_REGEX = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
@@ -37,6 +38,20 @@ swapRouter.post('/quote', async (req, res, next) => {
     });
 
     res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** GET /api/swap/history?wallet= — this wallet's desk swaps, read from Solana. */
+swapRouter.get('/history', async (req, res, next) => {
+  try {
+    const wallet = String(req.query.wallet ?? '');
+    if (!BASE58_REGEX.test(wallet)) {
+      throw new HttpError(400, 'INVALID_REQUEST', 'Invalid base58 wallet address');
+    }
+    res.set('Cache-Control', 'no-store');
+    res.json({ swaps: await swapHistory(wallet) });
   } catch (err) {
     next(err);
   }

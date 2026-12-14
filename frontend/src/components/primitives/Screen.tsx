@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { KeyboardAvoidingView, RefreshControl, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Animated, { useAnimatedScrollHandler, type SharedValue } from 'react-native-reanimated';
@@ -23,6 +23,8 @@ type Props = {
   keyboardShouldPersistTaps?: 'always' | 'handled' | 'never';
   /** Receives the vertical scroll offset on the UI thread (parallax). */
   scrollY?: SharedValue<number>;
+  /** Pull-to-refresh on the scroll area. The spinner stays until the promise settles. */
+  onRefresh?: () => Promise<unknown>;
 };
 
 const bgFor: Record<Background, string> = {
@@ -47,7 +49,17 @@ export function Screen({
   contentStyle,
   keyboardShouldPersistTaps = 'handled',
   scrollY,
+  onRefresh,
 }: Props) {
+  const [refreshing, setRefreshing] = useState(false);
+  const pull = onRefresh
+    ? () => {
+        setRefreshing(true);
+        onRefresh()
+          .catch(() => undefined)
+          .finally(() => setRefreshing(false));
+      }
+    : undefined;
   const onScroll = useAnimatedScrollHandler((e) => {
     if (scrollY) scrollY.set(e.contentOffset.y);
   });
@@ -66,6 +78,17 @@ export function Screen({
             contentContainerStyle={[content, styles.scrollGrow]}
             keyboardShouldPersistTaps={keyboardShouldPersistTaps}
             showsVerticalScrollIndicator={false}
+            refreshControl={
+              pull ? (
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={pull}
+                  tintColor={colors.text.secondary}
+                  colors={[colors.orange]}
+                  progressBackgroundColor={colors.card}
+                />
+              ) : undefined
+            }
           >
             {children}
           </Animated.ScrollView>
