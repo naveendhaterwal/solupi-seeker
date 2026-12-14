@@ -113,9 +113,10 @@ export function calculateFeeInr(inrAmount: number): number {
  * Prices an INR amount in USDC, including the SolUPI fee (0.5%, min ₹1.00).
  * USDC charged = (inrAmount + feeInr) / rate, rounded up to the cent.
  */
-export async function quoteInr(inrAmount: number): Promise<Quote> {
+export async function quoteInr(inrAmount: number, opts: { waiveFee?: boolean } = {}): Promise<Quote> {
   const { rate, source } = await provider.getRate();
-  const feeInr = calculateFeeInr(inrAmount);
+  // Seeker perk (SKR, or a Genesis Token holder paying with a swapped token): no SolUPI fee at all.
+  const feeInr = opts.waiveFee ? 0 : calculateFeeInr(inrAmount);
   const totalInr = inrAmount + feeInr;
   const paise = Math.round(totalInr * 100);
   const cents = Math.ceil(paise / rate - 1e-9);

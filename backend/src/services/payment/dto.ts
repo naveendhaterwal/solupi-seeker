@@ -6,6 +6,15 @@ import { deskFeePerMille } from '../swap/desk.js';
 import { TERMINAL } from './stateMachine.js';
 
 /** Public shape of a payment. Numbers are numbers; the contact is masked. */
+/** Rows created from here on waive the SolUPI fee when the desk fee is 0 (SKR or a Seeker owner). */
+export const FEE_WAIVER_SINCE = new Date('2026-12-14T21:04:30Z');
+
+/** The SolUPI ₹ fee this payment was priced with. Older fee-free rows were still charged it. */
+export function feeInrFor(p: { payToken: string | null; deskFeePerMille: number | null; createdAt: Date }, inrAmount: number): number {
+  const feeFree = p.payToken !== 'USDC' && p.deskFeePerMille === 0;
+  return feeFree && p.createdAt >= FEE_WAIVER_SINCE ? 0 : calculateFeeInr(inrAmount);
+}
+
 export function toPaymentDto(p: Payment, waitingForUpiSince?: string | null) {
   const inrAmount = Number(p.inrAmount);
   return {
@@ -15,7 +24,7 @@ export function toPaymentDto(p: Payment, waitingForUpiSince?: string | null) {
     merchantName: p.merchantName,
     merchantUpi: p.merchantUpi,
     inrAmount,
-    feeInr: calculateFeeInr(inrAmount),
+    feeInr: feeInrFor(p, inrAmount),
     usdcAmount: Number(p.usdcAmount),
     exchangeRate: Number(p.exchangeRate),
     payToken: p.payToken ?? 'USDC',

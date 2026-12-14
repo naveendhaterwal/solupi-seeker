@@ -25,15 +25,18 @@ export type CreatePaymentInput = {
 };
 
 export async function createPayment(input: CreatePaymentInput): Promise<Payment> {
-  // The amount the user owes is priced here, never taken from the client.
-  const quote = await quoteInr(input.inrAmount);
-  const id = newPaymentId();
-  const expiresAt = new Date(Date.now() + env.QUOTE_TTL_SECONDS * 1000);
-
-  // Seeker perk: a Genesis Token holder pays no desk fee on any token. Only swaps carry a fee.
+  // Seeker perks: paying with SKR, or holding the Genesis Token, means no fee on a swapped payment,
+  // neither the desk swap fee nor the SolUPI ₹ fee. "0% fee" on screen must be true on chain.
   const swapped = input.payToken === 'SOL' || input.payToken === 'SPL';
   const seekerOwner = swapped ? await isSeekerOwnerForFee(input.walletAddress) : false;
   const feePerMille: bigint | undefined = seekerOwner ? 0n : undefined;
+  const payingWithSkr = input.payToken === 'SPL' && deskFeePerMille(input.payMint ?? '') === 0n;
+  const waiveFee = swapped && (seekerOwner || payingWithSkr);
+
+  // The amount the user owes is priced here, never taken from the client.
+  const quote = await quoteInr(input.inrAmount, { waiveFee });
+  const id = newPaymentId();
+  const expiresAt = new Date(Date.now() + env.QUOTE_TTL_SECONDS * 1000);
 
   let solResult: PayWithSolResult | null = null;
   if (input.payToken === 'SOL') {

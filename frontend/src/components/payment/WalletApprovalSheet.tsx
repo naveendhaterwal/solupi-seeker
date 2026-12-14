@@ -65,8 +65,9 @@ export function WalletApprovalSheet({
     : formatUSDC(usdc);
 
   return (
-    // Only the buttons decide: a stray swipe must not approve or cancel a payment.
-    <BottomSheet visible={visible} onClose={() => {}} title="Approve payment">
+    // A swipe or Back never decides: it opens the "Cancel payment?" confirmation (onReject), whose
+    // buttons do. An empty onClose let a swipe hide the sheet and strand the user with no buttons.
+    <BottomSheet visible={visible} onClose={onReject} title="Approve payment">
       <View style={styles.body}>
         <Text variant="amountXL" align="center">{formatINR(inr)}</Text>
         <Text tone="secondary" align="center">to {merchantName}</Text>

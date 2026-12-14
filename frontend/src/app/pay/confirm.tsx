@@ -61,7 +61,8 @@ export default function ConfirmScreen() {
 
   const inrAmount = draft?.amountInr ?? 0;
   const payment = draft?.payment ?? null;
-  const feeInr = payment?.feeInr ?? calculateFeeInr(inrAmount);
+  // The server waives the ₹ fee for SKR and Seeker owners on swapped payments; mirror it before the quote.
+  const feeInr = payment?.feeInr ?? (feeFree && token !== 'USDC' ? 0 : calculateFeeInr(inrAmount));
   // Never a made-up fallback rate: 0 means unknown, and the screen waits for the server quote.
   const effectiveRate = payment?.exchangeRate ?? rate;
   const usdcCharged = payment?.usdcAmount ?? inrToUsdc(inrAmount, effectiveRate);
@@ -424,8 +425,8 @@ export default function ConfirmScreen() {
             <Text variant="caption" color={colors.text.secondary}>
               {feeFree && token !== 'USDC' ? 'SolUPI fee' : 'SolUPI fee (0.5%, min ₹1)'}
             </Text>
-            <Text variant="amountS" color={colors.text.primary}>
-              {formatINR(feeInr)}
+            <Text variant="amountS" color={feeInr === 0 ? colors.status.success.fg : colors.text.primary}>
+              {feeInr === 0 ? 'Free' : formatINR(feeInr)}
             </Text>
           </View>
           <View style={styles.rowDivider}><Divider /></View>

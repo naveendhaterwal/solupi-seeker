@@ -8,7 +8,7 @@ Built for **Long Tail: Seeker Mobile Apps with CoinGecko Data** (Superteam × Co
 
 ## Install the APK
 
-Download **`solupi-seeker-v1.0.11.apk`** from the [latest release](https://github.com/naveendhaterwal/solupi-seeker/releases/latest) and install it on an Android phone (Seeker or any Android 10+). The release lists the APK's SHA-256.
+Download **`solupi-seeker-v1.0.12.apk`** from the [latest release](https://github.com/naveendhaterwal/solupi-seeker/releases/latest) and install it on an Android phone (Seeker or any Android 10+). The release lists the APK's SHA-256.
 
 You also need a wallet that speaks Mobile Wallet Adapter on devnet: **Fake Wallet** (from the [Mobile Wallet Adapter repo](https://github.com/solana-mobile/mobile-wallet-adapter)) or a wallet such as Phantom or Solflare switched to devnet.
 
@@ -74,6 +74,7 @@ Built during the hackathon:
 - Merchant names from any UPI QR: `pn`, BharatQR tags 59 and 64, links nested inside BharatQR, readable UPI IDs, and "<App> merchant" for app-generated IDs; placeholder names like "null" are ignored (v1.0.9).
 - Swap shows a live Jupiter price, a live estimate and the devnet per-swap limit (with a Max chip) before any quote, even with no wallet connected (v1.0.10).
 - Swaps appear in Activity, read straight from Solana; balances refresh on every screen after a swap; pull to refresh on Wallet, Swap and Activity; last good prices kept if one price call fails (v1.0.11).
+- SKR and Seeker owners pay no SolUPI fee at all (desk and ₹ fee both 0); swiping the wallet approval sheet now asks to cancel instead of leaving a screen with no buttons (v1.0.12).
 - Visual polish: Warm Ivory as the selection colour ([0a14132](https://github.com/naveendhaterwal/solupi-seeker/commit/0a14132), [4bc8c3e](https://github.com/naveendhaterwal/solupi-seeker/commit/4bc8c3e)).
 
 Full list: `git log --oneline pre-hackathon..main`.
