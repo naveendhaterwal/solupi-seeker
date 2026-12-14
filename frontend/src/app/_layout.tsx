@@ -63,7 +63,11 @@ export default function RootLayout() {
                     // Snappy fade on web (250ms duration.fast); iOS slide on native.
                     animation: Platform.select({ web: 'fade', default: 'ios_from_right' }),
                     animationDuration: motion.duration.fast,
-                    freezeOnBlur: Platform.OS !== 'web',
+                    // Off on purpose. With the screen below frozen, a pushed screen (Confirm, Processing) rendered
+                    // but its mount effects didn't run until the next touch on Android: no quote, no Spend Guard,
+                    // no wallet hand-off. Measured on device: the quote request reached the server only when the
+                    // screen was tapped. The stack is shallow, so keeping screens below live costs little.
+                    freezeOnBlur: false,
                   }}
                 >
                   <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />

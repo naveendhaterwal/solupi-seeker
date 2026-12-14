@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getPaymentStatus, TERMINAL, type Payment, type PaymentStatus } from '@/api/payments';
 
-/** Backoff between polls: quick while things move, then easing off. */
-const DELAYS = [1500, 2000, 4000, 6000];
+/** Backoff between polls: quick while things move, then easing off. Capped at 2 s so a status change shows within 2 s (it was 6 s). */
+const DELAYS = [1000, 1500, 2000];
 
 /**
  * Polls GET /api/payments/:id. The backend is the source of truth: screens

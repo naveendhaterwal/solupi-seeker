@@ -8,7 +8,7 @@ Built for **Long Tail: Seeker Mobile Apps with CoinGecko Data** (Superteam × Co
 
 ## Install the APK
 
-Download **`solupi-seeker-v1.0.13.apk`** from the [latest release](https://github.com/naveendhaterwal/solupi-seeker/releases/latest) and install it on an Android phone (Seeker or any Android 10+). The release lists the APK's SHA-256.
+Download **`solupi-seeker-v1.0.14.apk`** from the [latest release](https://github.com/naveendhaterwal/solupi-seeker/releases/latest) and install it on an Android phone (Seeker or any Android 10+). The release lists the APK's SHA-256.
 
 You also need a wallet that speaks Mobile Wallet Adapter on devnet: **Fake Wallet** (from the [Mobile Wallet Adapter repo](https://github.com/solana-mobile/mobile-wallet-adapter)) or a wallet such as Phantom or Solflare switched to devnet.
 
@@ -76,6 +76,7 @@ Built during the hackathon:
 - Swaps appear in Activity, read straight from Solana; balances refresh on every screen after a swap; pull to refresh on Wallet, Swap and Activity; last good prices kept if one price call fails (v1.0.11).
 - SKR and Seeker owners pay no SolUPI fee at all (desk and ₹ fee both 0); swiping the wallet approval sheet now asks to cancel instead of leaving a screen with no buttons (v1.0.12).
 - Every API call now has a deadline (12 s, GETs retried once), so a network stall shows an error instead of spinning forever on Spend Guard or prices (v1.0.13).
+- Confirm and Processing no longer wait for a touch before fetching the quote, Spend Guard or opening the wallet (screen freeze off on the root stack); payment status shows within 2 s (v1.0.14).
 - Visual polish: Warm Ivory as the selection colour ([0a14132](https://github.com/naveendhaterwal/solupi-seeker/commit/0a14132), [4bc8c3e](https://github.com/naveendhaterwal/solupi-seeker/commit/4bc8c3e)).
 
 Full list: `git log --oneline pre-hackathon..main`.
