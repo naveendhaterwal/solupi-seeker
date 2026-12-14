@@ -1,4 +1,5 @@
 import type { MerchantInfo, ParsedUPIQR, UPIHandleMetadata } from './types';
+import { payeeDisplayName } from './merchantName';
 
 /**
  * Centralized registry of known Indian UPI handles, providers, and underlying banks.
@@ -364,11 +365,7 @@ export function getInitials(name: string): string {
  */
 export function resolveMerchantFromUpiQr(qr: ParsedUPIQR): MerchantInfo {
   const handleMeta = resolveUpiHandle(qr.upiHandle);
-  const rawPn = qr.merchantName && qr.merchantName.trim().length > 0
-    ? qr.merchantName.trim().replace(/^["']|["']$/g, '')
-    : undefined;
-
-  const displayName = rawPn || formatFallbackName(qr.upiId);
+  const { name: displayName, source: nameSource } = payeeDisplayName(qr.upiId, qr.merchantName, qr.merchantAltName);
 
   const isPersonal = qr.mc === '0000' || !handleMeta.bankName;
   const category = isPersonal ? 'Personal / P2P' : 'UPI Merchant';
@@ -385,6 +382,7 @@ export function resolveMerchantFromUpiQr(qr: ParsedUPIQR): MerchantInfo {
     currency: qr.currency ?? 'INR',
     category,
     initials: getInitials(displayName),
+    nameSource,
     verified: handleMeta.confidence === 'high',
   };
 }

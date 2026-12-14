@@ -62,7 +62,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "test": "npx tsx src/lib/__tests__/brands.test.ts && npx tsx src/lib/__tests__/format.test.ts && npx tsx src/wallet/__tests__/payable.test.ts",
+    "test": "npx tsx src/services/upi/__tests__/merchantName.test.ts && npx tsx src/lib/__tests__/brands.test.ts && npx tsx src/lib/__tests__/format.test.ts && npx tsx src/wallet/__tests__/payable.test.ts",
     "check:contrast": "npx tsx scripts/contrast.ts"
   },
   "private": true,

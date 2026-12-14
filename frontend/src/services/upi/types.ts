@@ -3,6 +3,8 @@ import type { ImageSource } from 'expo-image';
 export type ParsedUPIQR = {
   upiId: string;
   merchantName?: string;
+  /** BharatQR tag 64/01: the merchant name in a local language. */
+  merchantAltName?: string;
   amount?: number;
   currency?: string;
   transactionNote?: string;
@@ -34,5 +36,7 @@ export type MerchantInfo = {
   category?: string;
   logo?: ImageSource | number;
   initials?: string;
+  /** Where the name came from: the QR, the UPI ID, a phone number, or only the app (no name). */
+  nameSource?: import('./merchantName').NameSource;
   verified?: boolean;
 };

@@ -93,12 +93,35 @@ export function parseEmvCoQr(raw: string): ParsedUPIQR | null {
     if (upiId) break;
   }
 
+  // Some stickers carry a full upi:// link inside a template instead of a bare VPA sub-tag.
+  if (!upiId) {
+    for (const value of Object.values(tags)) {
+      if (!/upi:\/\/pay\?|(^|[?&])pa=/i.test(value)) continue;
+      const start = value.toLowerCase().indexOf('upi://');
+      const nested = parseUpiQr(start >= 0 ? value.slice(start) : value);
+      if (nested) return { ...nested, merchantName: nested.merchantName ?? (tags['59'] ? safeDecode(tags['59']) : undefined) };
+    }
+  }
+
   if (!upiId) return null;
   const upiHandle = extractUpiHandle(upiId);
   if (!upiHandle) return null;
 
   const rawPn = tags['59'] ? safeDecode(tags['59']).trim() : undefined;
   const merchantName = rawPn && !/^(null|undefined|none)$/i.test(rawPn) ? rawPn : undefined;
+  // Tag 64 = merchant info in an alternate language; sub-tag 01 is the name.
+  let merchantAltName: string | undefined;
+  const t64 = tags['64'];
+  if (t64) {
+    let k = 0;
+    while (k < t64.length - 4) {
+      const st = t64.slice(k, k + 2);
+      const sl = parseInt(t64.slice(k + 2, k + 4), 10);
+      if (isNaN(sl) || sl < 0 || k + 4 + sl > t64.length) break;
+      if (st === '01') merchantAltName = safeDecode(t64.slice(k + 4, k + 4 + sl)) || undefined;
+      k += 4 + sl;
+    }
+  }
   const amountStr = tags['54'] ? tags['54'].trim() : undefined;
   const num = amountStr ? Number(amountStr) : NaN;
   const amount = !isNaN(num) && num > 0 && isFinite(num) ? Math.round(num * 100) / 100 : undefined;
@@ -107,6 +130,7 @@ export function parseEmvCoQr(raw: string): ParsedUPIQR | null {
   return {
     upiId,
     merchantName,
+    merchantAltName,
     amount,
     currency: 'INR',
     transactionNote: undefined,

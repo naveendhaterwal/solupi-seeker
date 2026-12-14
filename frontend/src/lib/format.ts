@@ -1,3 +1,5 @@
+import { payeeDisplayName } from '@/services/upi/merchantName';
+
 const inr = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
 const usd = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -126,6 +128,8 @@ export function extractPhoneNumberFromUpi(upiIdOrName: string): string | null {
  * Example: '9876543210@slc' -> '9876543210'
  */
 export function formatFallbackName(upiIdOrName: string): string {
+  // A UPI ID goes through the same rules as a scanned QR (machine IDs → "<App> merchant").
+  if (upiIdOrName.includes('@')) return payeeDisplayName(upiIdOrName.trim()).name;
   const phone = extractPhoneNumberFromUpi(upiIdOrName);
   if (phone) return phone;
 

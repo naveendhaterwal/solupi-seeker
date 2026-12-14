@@ -3,6 +3,7 @@ import type { PaymentStatus as RowStatus } from '@/components/feedback/StatusBad
 import { parties, type Party, type Transaction } from '@/data/mock';
 import { formatFallbackName, formatSolLamports, formatTokenDisplay, getInitials } from './format';
 import { findTestToken } from '@/wallet/testTokens';
+import { cleanPayeeName } from '@/services/upi/merchantName';
 import { isFailure } from './paymentTimeline';
 
 /** Backend status → the row/badge status the UI shows (icon + word). */
@@ -51,7 +52,9 @@ export function partyFor(tx: Pick<Transaction, 'partyId' | 'merchantName'>): Par
   const known = parties[tx.partyId];
   if (known) return known;
   const rawName = (tx.merchantName || tx.partyId || '').trim();
-  const name = rawName.includes('@') ? formatFallbackName(rawName) : rawName || 'UPI Merchant';
+  const name = rawName.includes('@')
+    ? formatFallbackName(rawName)
+    : cleanPayeeName(rawName, tx.partyId) ?? (tx.partyId?.includes('@') ? formatFallbackName(tx.partyId) : 'UPI merchant');
   const initials = getInitials(name);
   return { id: tx.partyId, name, upiId: tx.partyId, category: 'UPI Merchant', initials, kind: 'merchant' };
 }

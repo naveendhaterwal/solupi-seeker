@@ -8,7 +8,7 @@ Built for **Long Tail: Seeker Mobile Apps with CoinGecko Data** (Superteam × Co
 
 ## Install the APK
 
-Download **`solupi-seeker-v1.0.7.apk`** from the [latest release](https://github.com/naveendhaterwal/solupi-seeker/releases/latest) and install it on an Android phone (Seeker or any Android 10+). The release lists the APK's SHA-256.
+Download **`solupi-seeker-v1.0.9.apk`** from the [latest release](https://github.com/naveendhaterwal/solupi-seeker/releases/latest) and install it on an Android phone (Seeker or any Android 10+). The release lists the APK's SHA-256.
 
 You also need a wallet that speaks Mobile Wallet Adapter on devnet: **Fake Wallet** (from the [Mobile Wallet Adapter repo](https://github.com/solana-mobile/mobile-wallet-adapter)) or a wallet such as Phantom or Solflare switched to devnet.
 
@@ -69,6 +69,9 @@ Built during the hackathon:
 - CoinGecko as the primary ₹ rate; receipts show the token paid and the attribution; terms and privacy pages ([09203b6](https://github.com/naveendhaterwal/solupi-seeker/commit/09203b6)).
 - One-tap test funds, a "not enough balance" state, and exact ₹ prices for tiny-priced tokens ([edaa6ef](https://github.com/naveendhaterwal/solupi-seeker/commit/edaa6ef), [e19caa4](https://github.com/naveendhaterwal/solupi-seeker/commit/e19caa4)).
 - Wallet reads go through the backend's RPC instead of the rate-limited public node ([b6e0c5c](https://github.com/naveendhaterwal/solupi-seeker/commit/b6e0c5c)).
+- Payment progress as a folding step stack (approve → confirm on Solana → UPI payout) with a failed state ([d2424d6](https://github.com/naveendhaterwal/solupi-seeker/commit/d2424d6)).
+- Backend failover: backup Solana RPCs and a backup token price (last good price, then DexScreener) when CoinGecko is unreachable ([569be11](https://github.com/naveendhaterwal/solupi-seeker/commit/569be11)).
+- Merchant names from any UPI QR: `pn`, BharatQR tags 59 and 64, links nested inside BharatQR, readable UPI IDs, and "<App> merchant" for app-generated IDs; placeholder names like "null" are ignored (v1.0.9).
 - Visual polish: Warm Ivory as the selection colour ([0a14132](https://github.com/naveendhaterwal/solupi-seeker/commit/0a14132), [4bc8c3e](https://github.com/naveendhaterwal/solupi-seeker/commit/4bc8c3e)).
 
 Full list: `git log --oneline pre-hackathon..main`.
