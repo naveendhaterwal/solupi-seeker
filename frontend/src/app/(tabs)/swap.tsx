@@ -9,6 +9,7 @@ import {
   BottomSheet,
   Button,
   Card,
+  Chip,
   DetailRow,
   Divider,
   Icon,
@@ -17,7 +18,7 @@ import {
   Touchable,
   useToast,
 } from '@/components';
-import { getSwapQuote, type SwapQuoteResponse } from '@/api/swap';
+import { getSwapQuote, getTokenPrices, type PricesResponse, type SwapQuoteResponse } from '@/api/swap';
 import { formatTokenAmount, floorTokenAmount, formatINR } from '@/lib/format';
 import { colors, fonts, inputReset, layout, radius, space, tokenLogos } from '@/theme';
 import { connection, useTokens, useWallet } from '@/wallet';
@@ -34,6 +35,11 @@ const DECIMALS_BY_SYMBOL: Record<TokenPair, number> = {
   SOL: 9,
   USDC: 6,
 };
+
+/** The devnet swap desk accepts up to 5 USDC of value per swap (backend `desk.ts`). */
+const DESK_CAP_USDC = 5;
+/** Live prices refresh this often, with or without a wallet. */
+const PRICE_REFRESH_MS = 30_000;
 
 /**
  * Swap tab (screens 50, 43, 51):
@@ -61,6 +67,9 @@ export default function SwapScreen() {
   const [swapping, setSwapping] = useState(false);
   const [swapDone, setSwapDone] = useState(false);
   const [txSignature, setTxSignature] = useState<string | null>(null);
+  const [prices, setPrices] = useState<PricesResponse | null>(null);
+  /** The backend refused the amount as over the desk cap (prices moved since our own check). */
+  const [capHit, setCapHit] = useState(false);
 
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -84,8 +93,36 @@ export default function SwapScreen() {
     }
   };
 
+  const usdPrice = (sym: TokenPair) => prices?.[MINT_BY_SYMBOL[sym]]?.usdPrice ?? null;
+  const inUsd = usdPrice(inToken);
+  const outUsd = usdPrice(outToken);
+  // Largest input the desk accepts, 2% under the cap so a small price move doesn't refuse it.
+  const maxIn = inUsd ? formatTokenAmount((DESK_CAP_USDC * 0.98) / inUsd, inToken === 'USDC' ? 2 : 4) : null;
+  const overCap = capHit || (maxIn !== null && Number(inAmount) > Number(maxIn));
+
+  // Live prices for the rate, the estimate and the per-swap max. They don't need a wallet,
+  // so the screen shows a real price before connecting and when a quote is refused.
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      getTokenPrices([SOL_MINT, DEVNET_USDC_MINT])
+        .then((p) => alive && setPrices(p))
+        .catch(() => undefined); // keep the last good prices
+    load();
+    const id = setInterval(load, PRICE_REFRESH_MS);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+
   const fetchQuote = useCallback(async () => {
-    if (!wallet.address) return;
+    setCapHit(false);
+    if (!wallet.address || (maxIn !== null && Number(inAmount) > Number(maxIn))) {
+      setQuote(null);
+      setErrorMsg(null);
+      return;
+    }
     const baseUnits = toBaseUnitsString(inAmount, DECIMALS_BY_SYMBOL[inToken]);
     if (!baseUnits || BigInt(baseUnits) <= 0n) {
       setQuote(null);
@@ -111,7 +148,8 @@ export default function SwapScreen() {
       if (err?.code === 'DESK_LIQUIDITY') {
         setErrorMsg('Insufficient desk liquidity on devnet.');
       } else if (err?.code === 'SWAP_TOO_LARGE') {
-        setErrorMsg('Swap amount exceeds 5 USDC cap.');
+        setErrorMsg(null);
+        setCapHit(true);
       } else if (err?.code === 'SWAP_UNAVAILABLE') {
         setErrorMsg('Devnet swap desk is currently unavailable.');
       } else if (err?.code === 'PRICE_UNAVAILABLE') {
@@ -122,7 +160,7 @@ export default function SwapScreen() {
     } finally {
       setLoading(false);
     }
-  }, [wallet.address, inAmount, inToken, outToken]);
+  }, [wallet.address, inAmount, inToken, outToken, maxIn]);
 
   // Debounced quote fetch (400ms)
   useEffect(() => {
@@ -162,30 +200,36 @@ export default function SwapScreen() {
     setInToken((prev) => (prev === 'SOL' ? 'USDC' : 'SOL'));
     setOutToken((prev) => (prev === 'SOL' ? 'USDC' : 'SOL'));
     setQuote(null);
+    setCapHit(false);
   };
 
   // Output amount, floored: "You get at least X" must never promise more than the desk sends.
+  // Without a quote (no wallet yet, over the cap, or loading) show a live estimate after the 0.5% fee.
+  const estimatedOut = inUsd && outUsd && Number(inAmount) > 0 ? ((Number(inAmount) * inUsd) / outUsd) * 0.995 : null;
   const outDisplayAmount = quote
     ? formatTokenAmount(Number(quote.outAmount) / 10 ** DECIMALS_BY_SYMBOL[outToken], outToken === 'USDC' ? 4 : 6)
-    : '—';
+    : estimatedOut
+      ? `≈ ${formatTokenAmount(estimatedOut, outToken === 'USDC' ? 4 : 6)}`
+      : '—';
 
   // Human-readable rate
   const rateDisplay = quote
     ? inToken === 'SOL'
       ? `1 SOL = ${(Number(quote.outAmount) / 1e6 / (Number(quote.inAmount) / 1e9)).toFixed(2)} USDC`
       : `1 USDC = ${(Number(quote.outAmount) / 1e9 / (Number(quote.inAmount) / 1e6)).toFixed(6)} SOL`
-    : '—';
+    : inUsd && outUsd
+      ? inToken === 'SOL'
+        ? `1 SOL = ${(inUsd / outUsd).toFixed(2)} USDC`
+        : `1 USDC = ${(inUsd / outUsd).toFixed(6)} SOL`
+      : '—';
 
   // INR estimations
-  const inInr =
-    inTokenInfo?.inrPrice && Number(inAmount) > 0
-      ? formatINR(Number(inAmount) * inTokenInfo.inrPrice)
-      : null;
+  const inInrPrice = prices?.[MINT_BY_SYMBOL[inToken]]?.inrPrice ?? inTokenInfo?.inrPrice;
+  const inInr = inInrPrice && Number(inAmount) > 0 ? formatINR(Number(inAmount) * inInrPrice) : null;
 
-  const outInr =
-    outTokenInfo?.inrPrice && quote
-      ? formatINR((Number(quote.outAmount) / 10 ** DECIMALS_BY_SYMBOL[outToken]) * outTokenInfo.inrPrice)
-      : null;
+  const outInrPrice = prices?.[MINT_BY_SYMBOL[outToken]]?.inrPrice ?? outTokenInfo?.inrPrice;
+  const outUnits = quote ? Number(quote.outAmount) / 10 ** DECIMALS_BY_SYMBOL[outToken] : estimatedOut;
+  const outInr = outInrPrice && outUnits ? formatINR(outUnits * outInrPrice) : null;
 
   // SolUPI fee display (0.5% · {feeAmount} {outToken})
   const feeDisplayAmount = quote
@@ -297,7 +341,11 @@ export default function SwapScreen() {
       ? solBalance >= Number(inAmount) + totalFeeSol
       : solBalance >= totalFeeSol;
 
-  const canReview = isAmountValid && isInputBalanceSufficient && isSolSufficient && !errorMsg && !loading;
+  const canReview = !!quote && isAmountValid && isInputBalanceSufficient && isSolSufficient && !overCap && !errorMsg && !loading;
+
+  // "Max" fills the most this wallet can swap now: the desk limit, the balance, and SOL kept back for fees.
+  const spendable = wallet.address ? Math.max(0, inToken === 'SOL' ? inBalance - totalFeeSol - 0.001 : inBalance) : Infinity;
+  const maxFill = maxIn !== null ? formatTokenAmount(Math.min(Number(maxIn), spendable), inToken === 'USDC' ? 2 : 4) : null;
 
   return (
     <Screen
@@ -305,9 +353,17 @@ export default function SwapScreen() {
       header={<AppHeader title="Swap" variant="large" leading={false} />}
       footer={
         <View style={styles.footerWrap}>
-          {errorMsg ? (
+          {overCap && isAmountValid ? (
+            <Text variant="caption" style={styles.errorInline}>
+              {`Devnet limit: up to ${maxIn ?? '5 USDC of'} ${inToken} per swap.`}
+            </Text>
+          ) : errorMsg ? (
             <Text variant="caption" style={styles.errorInline}>
               {errorMsg}
+            </Text>
+          ) : !wallet.address ? (
+            <Text variant="caption" tone="secondary" style={styles.countdownText}>
+              Live price. Connect a wallet to get an exact quote.
             </Text>
           ) : !isInputBalanceSufficient && isAmountValid ? (
             <Text variant="caption" style={styles.errorInline}>
@@ -325,15 +381,27 @@ export default function SwapScreen() {
             </Text>
           ) : null}
 
-          <Button
-            label={loading ? 'Getting quote...' : 'Review swap'}
-            kind="primary"
-            size="lg"
-            disabled={!canReview}
-            loading={loading}
-            onPress={() => setReviewOpen(true)}
-            accessibilityLabel="Review swap"
-          />
+          {wallet.address ? (
+            <Button
+              label={loading ? 'Getting quote...' : 'Review swap'}
+              kind="primary"
+              size="lg"
+              disabled={!canReview}
+              loading={loading}
+              onPress={() => setReviewOpen(true)}
+              accessibilityLabel="Review swap"
+            />
+          ) : (
+            <Button
+              label="Connect wallet"
+              kind="primary"
+              size="lg"
+              onPress={() => {
+                wallet.openWallet().catch((e: Error) => toast.show(e?.message ?? 'Could not connect wallet', 'alert'));
+              }}
+              accessibilityLabel="Connect wallet to swap"
+            />
+          )}
         </View>
       }
     >
@@ -344,9 +412,16 @@ export default function SwapScreen() {
             <Text variant="caption" tone="secondary">
               You pay
             </Text>
-            <Text variant="caption" tone="secondary">
-              {`Balance ${floorTokenAmount(inBalance, inToken === 'USDC' ? 2 : 4)} ${inToken}`}
-            </Text>
+            <View style={styles.headerRight}>
+              {wallet.address ? (
+                <Text variant="caption" tone="secondary">
+                  {`Balance ${floorTokenAmount(inBalance, inToken === 'USDC' ? 2 : 4)} ${inToken}`}
+                </Text>
+              ) : null}
+              {maxFill && Number(maxFill) > 0 ? (
+                <Chip label={`Max ${maxFill}`} compact onPress={() => setInAmount(maxFill)} />
+              ) : null}
+            </View>
           </View>
 
           <View style={styles.cardInputRow}>
@@ -438,10 +513,18 @@ export default function SwapScreen() {
 
         </Card>
 
-        {/* Swap details: only once there is a quote; a card of dashes says nothing. */}
-        {quote ? (
+        {/* Swap details: the live price as soon as there is one; fees once the desk has quoted. */}
+        {quote || rateDisplay !== '—' ? (
         <Card style={styles.detailsCard}>
-          <DetailRow label="Rate · Jupiter" value={rateDisplay} />
+          <DetailRow label={quote ? 'Rate · Jupiter' : 'Live price'} value={rateDisplay} />
+          {maxIn ? (
+            <>
+              <Divider inset={space.xs} />
+              <DetailRow label="Devnet limit" value={`${maxIn} ${inToken} per swap`} />
+            </>
+          ) : null}
+          {quote ? (
+          <>
           <Divider inset={space.xs} />
           <DetailRow label="SolUPI fee" value={solUpiFeeDisplay} />
           <Divider inset={space.xs} />
@@ -451,6 +534,8 @@ export default function SwapScreen() {
               <Divider inset={space.xs} />
               <DetailRow label="Account setup" value={setupFeeDisplay} />
             </>
+          ) : null}
+          </>
           ) : null}
         </Card>
         ) : null}
@@ -515,6 +600,11 @@ const styles = StyleSheet.create({
   body: {
     gap: space.md,
     paddingTop: space.xs,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
   },
   swapCard: {
     padding: space.md,
